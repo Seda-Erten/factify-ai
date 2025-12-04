@@ -1,0 +1,7 @@
+feedparser
+supabase
+dotenv
+fastapi
+uvicorn[standard]
+APScheduler
+
