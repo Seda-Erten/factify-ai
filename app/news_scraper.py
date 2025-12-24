@@ -11,6 +11,8 @@ import re
 import html
 from urllib.parse import urlparse
 import time
+import numpy as np
+from app.embedding import model as embedding_model
 
 load_dotenv()
 
@@ -22,109 +24,59 @@ if not SUPABASE_URL or not SUPABASE_KEY:
 
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
+# Embedding tabanlı kategori seti
+STANDARD_CATEGORIES = [
+    'ekonomi', 'politika', 'spor', 'teknoloji', 'saglik', 'dunya',
+    'gundem', 'yasam', 'kultur', 'sanat', 'egitim', 'genel'
+]
 
-# Kategori standartizasyon mapping'i
-CATEGORY_MAP = {
-    # Türkçe
-    'ekonomi': 'ekonomi',
-    'politika': 'politika',
-    'spor': 'spor',
-    'teknoloji': 'teknoloji',
-    'saglik': 'saglik',
-    'dunya': 'dunya',
-    'gundem': 'gundem',
-    'yasam': 'yasam',
-    'kultur': 'kultur',
-    'sanat': 'sanat',
-    'egitim': 'egitim',
-    
-    # İngilizce -> Türkçe
-    'economy': 'ekonomi',
-    'business': 'ekonomi',
-    'finance': 'ekonomi',
-    'politics': 'politika',
-    'sports': 'spor',
-    'tech': 'teknoloji',
-    'technology': 'teknoloji',
-    'health': 'saglik',
-    'world': 'dunya',
-    'international': 'dunya',
-    'news': 'gundem',
-    'lifestyle': 'yasam',
-    'culture': 'kultur',
-    'art': 'sanat',
-    'education': 'egitim',
-    
-    # Yaygın varyasyonlar
-    'econ': 'ekonomi',
-    'finans': 'ekonomi',
-    'futbol': 'spor',
-    'football': 'spor',
-    'soccer': 'spor',
-    'bilim': 'teknoloji',
-    'science': 'teknoloji',
-    'magazin': 'yasam',
-    'entertainment': 'yasam',
+CATEGORY_DESCRIPTIONS = {
+    'ekonomi': 'ekonomi, finans, piyasalar, borsa, yatırım, enflasyon, faiz, döviz kurları, şirket haberleri',
+    'politika': 'politika, siyaset, seçimler, hükümet, parlamento, partiler, dış ilişkiler, diplomasi, kanunlar',
+    'spor': 'spor, futbol, basketbol, voleybol, tenis, sporcu haberleri, maç sonuçları, transferler, olimpiyatlar',
+    'teknoloji': 'teknoloji, bilim, uzay, internet, yazılım, donanım, yapay zeka, inovasyon, dijital gelişmeler',
+    'saglik': 'sağlık, tıp, hastalıklar, tedavi, ilaç, beslenme, diyet, spor, wellness, yaşam tarzı',
+    'dunya': 'dünya, uluslararası ilişkiler, dış haberler, küresel olaylar, savaş, barış, ülkeler, kıtalar',
+    'gundem': 'gündem, güncel olaylar, toplumsal gelişmeler, önemli haberler, genel kamuoyu konuları, suç, adliye, doğal afetler, kazalar',
+    'yasam': 'yaşam, kültür, sanat, magazin, insan hikayeleri, çevre, gezi, hobi, evcil hayvanlar, kişisel gelişim',
+    'kultur': 'kültür, sanat, edebiyat, müzik, sinema, tiyatro, sergi, konser, tarihi eserler, antropoloji',
+    'sanat': 'sanat, resim, heykel, mimari, müzik, sinema, tiyatro, dans, görsel sanatlar',
+    'egitim': 'eğitim, okul, üniversite, öğrenci, öğretmen, ders, sınav, pedagoji, bilimsel araştırmalar, okul öncesi eğitim',
+    'genel': 'genel, çeşitli konular, bilinmeyenler, ilginç bilgiler, her şeyden biraz, farklı bakış açıları'
 }
 
-
-def normalize_category(raw_category):
-    """Kategorileri standartlaştır"""
-    if not raw_category:
-        return None
-    
-    clean = raw_category.lower().strip()
-    
-    # Slash veya tire içeriyorsa ilk kısmı al (örn: "ekonomi/finans" -> "ekonomi")
-    if '/' in clean:
-        clean = clean.split('/')[0].strip()
-    if '-' in clean:
-        clean = clean.split('-')[0].strip()
-    
-    return CATEGORY_MAP.get(clean, None)
+# Kategori embedding'leri
+CATEGORY_EMBEDDINGS = {}
+print("Kategori embedding'leri yükleniyor...")
+for cat, description in CATEGORY_DESCRIPTIONS.items():
+    CATEGORY_EMBEDDINGS[cat] = embedding_model.encode(description, convert_to_numpy=True)
+print("Kategori embedding'leri yüklendi.")
 
 
-def get_category_from_entry(entry, source_categories):
-    """RSS entry'den veya source'tan kategori belirle"""
-    
-    # 1. Önce RSS'in kendi kategori etiketlerine bak
-    if hasattr(entry, 'tags') and entry.tags:
-        for tag in entry.tags:
-            term = tag.get('term', '') or tag.get('label', '')
-            if term:
-                normalized = normalize_category(term)
-                if normalized:
-                    return normalized
-    
-    # 2. Bazı RSS'ler category alanını doğrudan içerir
-    if 'category' in entry:
-        category = entry.get('category', '')
-        if category:
-            normalized = normalize_category(category)
-            if normalized:
-                return normalized
-    
-    # 3. Bazı RSS'ler categories (çoğul) içerir
-    if 'categories' in entry and entry.categories:
-        for cat in entry.categories:
-            if isinstance(cat, tuple):
-                term = cat[0] if cat else ''
-            elif isinstance(cat, dict):
-                term = cat.get('term', '') or cat.get('label', '')
-            else:
-                term = str(cat)
-            
-            if term:
-                normalized = normalize_category(term)
-                if normalized:
-                    return normalized
-    
-    # 4. RSS'te kategori yoksa, source'un kategorisini kullan
-    if source_categories and len(source_categories) > 0:
-        return source_categories[0]
-    
-    # 5. Hiçbiri yoksa varsayılan
-    return "genel"
+def get_category_from_entry(title, content, source_categories):
+    """Haber metnini embedding ile kategoriye ata; düşük benzerlikte kaynak kategorisi veya 'genel' kullan."""
+    combined_text = f"{title} {content}".strip()
+    if not combined_text:
+        if source_categories and len(source_categories) > 0 and source_categories[0] in STANDARD_CATEGORIES:
+            return source_categories[0]
+        return "genel"
+
+    news_embedding = embedding_model.encode(combined_text, convert_to_numpy=True)
+
+    max_sim = -1.0
+    best_cat = "genel"
+    for cat, cat_emb in CATEGORY_EMBEDDINGS.items():
+        sim = np.dot(news_embedding, cat_emb) / (np.linalg.norm(news_embedding) * np.linalg.norm(cat_emb))
+        if sim > max_sim:
+            max_sim = sim
+            best_cat = cat
+
+    if max_sim < 0.1:
+        if source_categories and len(source_categories) > 0 and source_categories[0] in STANDARD_CATEGORIES:
+            return source_categories[0]
+        return "genel"
+
+    return best_cat
 
 
 def create_content_hash(title, content):
@@ -369,8 +321,8 @@ def fetch_news():
             news_url = entry.get("link", "") or entry.get("id", "")
             image_url = extract_image_url(entry)
             
-            # RSS'ten kategori al (yeni mantık)
-            category = get_category_from_entry(entry, categories)
+            # Embedding tabanlı kategori belirle
+            category = get_category_from_entry(title, content, categories)
             
             is_saved = save_news(
                 source_id=source_id,
