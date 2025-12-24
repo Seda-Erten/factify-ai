@@ -4,4 +4,9 @@ dotenv
 fastapi
 uvicorn[standard]
 APScheduler
+sentence-transformers
+openai
+numpy
+pydantic
+python-dateutil
 

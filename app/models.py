@@ -22,6 +22,12 @@ class News(BaseModel):
     content_hash: str
     content_embedding: Optional[List[float]] = None
 
+class VerificationMetrics(BaseModel):
+    precision: float
+    recall: float
+    f1_score: float
+    accuracy: float
+    processing_time_ms: int
 
 class VerificationRequest(BaseModel):
     text: str
@@ -29,9 +35,10 @@ class VerificationRequest(BaseModel):
 class VerificationResponse(BaseModel):
     message: str
     query_embedding: List[float]
-    similar_news: List[Dict[str, Any]] # Dict[str, Any] ekledim
+    similar_news: List[Dict[str, Any]] 
     source_diversity_score: float
     temporal_penalty_score: float
     llm_claim_analysis_score: float
     confidence_score: float
     xai_explanation: str
+    metrics: Optional[VerificationMetrics] = None

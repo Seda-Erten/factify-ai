@@ -11,88 +11,120 @@ import re
 import html
 from urllib.parse import urlparse
 import time
-from app.embedding import model as embedding_model # Embedding modelini import ediyoruz
-import numpy as np # Embedding karşılaştırması için
 
-# app.db'den supabase istemcisini import etme satırını kaldırıyoruz,
-# çünkü istemciyi fonksiyonlara parametre olarak geçireceğiz.
-# from app.db import supabase # Bu satır kaldırıldı
+load_dotenv()
 
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
-# load_dotenv()
-# 
-# SUPABASE_URL = os.getenv("SUPABASE_URL")
-# SUPABASE_KEY = os.getenv("SUPABASE_KEY")
-# 
-# if not SUPABASE_URL or not SUPABASE_KEY:
-#     raise SystemExit("SUPABASE_URL veya SUPABASE_KEY bulunamadi")
-# 
-# supabase = create_client(SUPABASE_URL, SUPABASE_KEY) # Bu satırlar kaldırıldı
+if not SUPABASE_URL or not SUPABASE_KEY:
+    raise SystemExit("SUPABASE_URL veya SUPABASE_KEY bulunamadi")
+
+supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 
-# Standart kategori listesi
-STANDARD_CATEGORIES = [
-    'ekonomi', 'politika', 'spor', 'teknoloji', 'saglik', 'dunya',
-    'gundem', 'yasam', 'kultur', 'sanat', 'egitim', 'genel'
-]
-
-# Kategori isimlerine ek olarak daha açıklayıcı metinler kullan
-CATEGORY_DESCRIPTIONS = {
-    'ekonomi': 'ekonomi, finans, piyasalar, borsa, yatırım, enflasyon, faiz, döviz kurları, şirket haberleri',
-    'politika': 'politika, siyaset, seçimler, hükümet, parlamento, partiler, dış ilişkiler, diplomasi, kanunlar',
-    'spor': 'spor, futbol, basketbol, voleybol, tenis, sporcu haberleri, maç sonuçları, transferler, olimpiyatlar',
-    'teknoloji': 'teknoloji, bilim, uzay, internet, yazılım, donanım, yapay zeka, inovasyon, dijital gelişmeler',
-    'saglik': 'sağlık, tıp, hastalıklar, tedavi, ilaç, beslenme, diyet, spor, wellness, yaşam tarzı',
-    'dunya': 'dünya, uluslararası ilişkiler, dış haberler, küresel olaylar, savaş, barış, ülkeler, kıtalar',
-    'gundem': 'gündem, güncel olaylar, toplumsal gelişmeler, önemli haberler, genel kamuoyu konuları, suç, adliye, doğal afetler, kazalar',
-    'yasam': 'yaşam, kültür, sanat, magazin, insan hikayeleri, çevre, gezi, hobi, evcil hayvanlar, kişisel gelişim',
-    'kultur': 'kültür, sanat, edebiyat, müzik, sinema, tiyatro, sergi, konser, tarihi eserler, antropoloji',
-    'sanat': 'sanat, resim, heykel, mimari, müzik, sinema, tiyatro, dans, görsel sanatlar',
-    'egitim': 'eğitim, okul, üniversite, öğrenci, öğretmen, ders, sınav, pedagoji, bilimsel araştırmalar, okul öncesi eğitim',
-    'genel': 'genel, çeşitli konular, bilinmeyenler, ilginç bilgiler, her şeyden biraz, farklı bakış açıları'
+# Kategori standartizasyon mapping'i
+CATEGORY_MAP = {
+    # Türkçe
+    'ekonomi': 'ekonomi',
+    'politika': 'politika',
+    'spor': 'spor',
+    'teknoloji': 'teknoloji',
+    'saglik': 'saglik',
+    'dunya': 'dunya',
+    'gundem': 'gundem',
+    'yasam': 'yasam',
+    'kultur': 'kultur',
+    'sanat': 'sanat',
+    'egitim': 'egitim',
+    
+    # İngilizce -> Türkçe
+    'economy': 'ekonomi',
+    'business': 'ekonomi',
+    'finance': 'ekonomi',
+    'politics': 'politika',
+    'sports': 'spor',
+    'tech': 'teknoloji',
+    'technology': 'teknoloji',
+    'health': 'saglik',
+    'world': 'dunya',
+    'international': 'dunya',
+    'news': 'gundem',
+    'lifestyle': 'yasam',
+    'culture': 'kultur',
+    'art': 'sanat',
+    'education': 'egitim',
+    
+    # Yaygın varyasyonlar
+    'econ': 'ekonomi',
+    'finans': 'ekonomi',
+    'futbol': 'spor',
+    'football': 'spor',
+    'soccer': 'spor',
+    'bilim': 'teknoloji',
+    'science': 'teknoloji',
+    'magazin': 'yasam',
+    'entertainment': 'yasam',
 }
 
-# Kategori embedding'lerini hesapla
-CATEGORY_EMBEDDINGS = {}
-print("Kategori embedding'leri yükleniyor...")
-for cat, description in CATEGORY_DESCRIPTIONS.items():
-    CATEGORY_EMBEDDINGS[cat] = embedding_model.encode(description, convert_to_numpy=True)
-print("Kategori embedding'leri yüklendi.")
 
-
-def get_category_from_entry(title, content, source_categories):
-    """Haber metninin embedding'ini kullanarak veya source'tan kategori belirle"""
+def normalize_category(raw_category):
+    """Kategorileri standartlaştır"""
+    if not raw_category:
+        return None
     
-    # Haber metni embedding'ini oluştur
-    combined_text = f"{title} {content}"
-    if not combined_text.strip():
-        # Eğer başlık ve içerik boşsa, doğrudan kaynak kategorilerine veya varsayılan genele git
-        if source_categories and len(source_categories) > 0 and source_categories[0] in STANDARD_CATEGORIES:
-            return source_categories[0]
-        return "genel"
-
-    news_embedding = embedding_model.encode(combined_text, convert_to_numpy=True)
-
-    # Kategori embedding'leri ile benzerliği hesapla
-    max_similarity = -1
-    best_category = "genel"
-
-    for cat, cat_embedding in CATEGORY_EMBEDDINGS.items():
-        # Kosinüs benzerliği hesapla (numpy dot product ve norm kullanarak)
-        similarity = np.dot(news_embedding, cat_embedding) / (np.linalg.norm(news_embedding) * np.linalg.norm(cat_embedding))
-        
-        if similarity > max_similarity:
-            max_similarity = similarity
-            best_category = cat
+    clean = raw_category.lower().strip()
     
-    # Eğer en iyi benzerlik belirli bir eşiğin altındaysa, kaynak kategorilerine veya varsayılan genele dön
-    # Eşik değeri deneysel olarak belirlenmeli
-    if max_similarity < 0.1: # Eşik değeri 0.3'ten 0.1'e düşürüldü
-        if source_categories and len(source_categories) > 0 and source_categories[0] in STANDARD_CATEGORIES:
-            return source_categories[0]
-        return "genel"
+    # Slash veya tire içeriyorsa ilk kısmı al (örn: "ekonomi/finans" -> "ekonomi")
+    if '/' in clean:
+        clean = clean.split('/')[0].strip()
+    if '-' in clean:
+        clean = clean.split('-')[0].strip()
+    
+    return CATEGORY_MAP.get(clean, None)
 
-    return best_category
+
+def get_category_from_entry(entry, source_categories):
+    """RSS entry'den veya source'tan kategori belirle"""
+    
+    # 1. Önce RSS'in kendi kategori etiketlerine bak
+    if hasattr(entry, 'tags') and entry.tags:
+        for tag in entry.tags:
+            term = tag.get('term', '') or tag.get('label', '')
+            if term:
+                normalized = normalize_category(term)
+                if normalized:
+                    return normalized
+    
+    # 2. Bazı RSS'ler category alanını doğrudan içerir
+    if 'category' in entry:
+        category = entry.get('category', '')
+        if category:
+            normalized = normalize_category(category)
+            if normalized:
+                return normalized
+    
+    # 3. Bazı RSS'ler categories (çoğul) içerir
+    if 'categories' in entry and entry.categories:
+        for cat in entry.categories:
+            if isinstance(cat, tuple):
+                term = cat[0] if cat else ''
+            elif isinstance(cat, dict):
+                term = cat.get('term', '') or cat.get('label', '')
+            else:
+                term = str(cat)
+            
+            if term:
+                normalized = normalize_category(term)
+                if normalized:
+                    return normalized
+    
+    # 4. RSS'te kategori yoksa, source'un kategorisini kullan
+    if source_categories and len(source_categories) > 0:
+        return source_categories[0]
+    
+    # 5. Hiçbiri yoksa varsayılan
+    return "genel"
 
 
 def create_content_hash(title, content):
@@ -112,8 +144,8 @@ def clean_html(raw_html):
     return cleaned
 
 
-def get_or_create_source(supabase_client, name, base_url=None, rss_url=None, categories=None, scraper_type=None):
-    result = supabase_client.table("sources").select("*").eq("name", name).limit(1).execute()
+def get_or_create_source(name, base_url=None, rss_url=None, categories=None, scraper_type=None):
+    result = supabase.table("sources").select("*").eq("name", name).limit(1).execute()
     
     if result.data and len(result.data) > 0:
         source = result.data[0]
@@ -140,7 +172,7 @@ def get_or_create_source(supabase_client, name, base_url=None, rss_url=None, cat
             updates["scraper_type"] = scraper_type
         
         if updates:
-            supabase_client.table("sources").update(updates).eq("id", source_id).execute()
+            supabase.table("sources").update(updates).eq("id", source_id).execute()
         
         return source_id
     
@@ -157,7 +189,7 @@ def get_or_create_source(supabase_client, name, base_url=None, rss_url=None, cat
         if scraper_type:
             new_source["scraper_type"] = scraper_type
         
-        insert_result = supabase_client.table("sources").insert(new_source).execute()
+        insert_result = supabase.table("sources").insert(new_source).execute()
         
         if insert_result.data and len(insert_result.data) > 0:
             return insert_result.data[0]["id"]
@@ -214,16 +246,18 @@ def extract_image_url(entry):
     return None
 
 
-def save_news(supabase_client, source_id, title, content, published, url, category, image_url=None):
+def save_news(source_id, title, content, published, url, category, image_url=None):
     content_hash = create_content_hash(title, content)
+    
 
-    existing_by_hash = supabase_client.table("news").select("id").eq("content_hash", content_hash).limit(1).execute()
+    existing_by_hash = supabase.table("news").select("id").eq("content_hash", content_hash).limit(1).execute()
     if existing_by_hash.data and len(existing_by_hash.data) > 0:
         print(f"  Atlandi (duplicate icerik): {title[:70]}")
         return False
     
+
     if url:
-        existing_by_url = supabase_client.table("news").select("id").eq("url", url).limit(1).execute()
+        existing_by_url = supabase.table("news").select("id").eq("url", url).limit(1).execute()
         if existing_by_url.data and len(existing_by_url.data) > 0:
             print(f"  Atlandi (duplicate URL): {title[:70]}")
             return False
@@ -242,7 +276,7 @@ def save_news(supabase_client, source_id, title, content, published, url, catego
         news_data["image_url"] = image_url
     
     try:
-        result = supabase_client.table("news").insert(news_data).execute()
+        result = supabase.table("news").insert(news_data).execute()
         
         if result.data and len(result.data) > 0:
             return True
@@ -255,7 +289,7 @@ def save_news(supabase_client, source_id, title, content, published, url, catego
         return False
 
 
-def fetch_news(supabase_client):
+def fetch_news():
     print("\n" + "="*60)
     print("HABER TOPLAMA SISTEMI")
     print("="*60 + "\n")
@@ -265,7 +299,7 @@ def fetch_news(supabase_client):
     category_stats = {}
     
     print("Kaynaklar cekiliyor...")
-    sources_result = supabase_client.table("sources").select("*").execute()
+    sources_result = supabase.table("sources").select("*").execute()
     
     if not sources_result.data:
         print("Hata: Veritabaninda kaynak bulunamadi")
@@ -336,10 +370,9 @@ def fetch_news(supabase_client):
             image_url = extract_image_url(entry)
             
             # RSS'ten kategori al (yeni mantık)
-            category = get_category_from_entry(title, content, categories)
+            category = get_category_from_entry(entry, categories)
             
             is_saved = save_news(
-                supabase_client=supabase_client,
                 source_id=source_id,
                 title=title,
                 content=content,
@@ -371,15 +404,4 @@ def fetch_news(supabase_client):
 
 
 if __name__ == "__main__":
-    # __main__ içinde çalıştırıldığında, supabase istemcisini oluşturur ve fetch_news'e iletir
-    from supabase import create_client
-    from dotenv import load_dotenv
-    import os
-
-    load_dotenv()
-    SUPABASE_URL = os.getenv("SUPABASE_URL")
-    SUPABASE_KEY = os.getenv("SUPABASE_KEY")
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        raise SystemExit("SUPABASE_URL veya SUPABASE_KEY bulunamadi")
-    supabase_client_main = create_client(SUPABASE_URL, SUPABASE_KEY)
-    fetch_news(supabase_client_main)
+    fetch_news()
