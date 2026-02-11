@@ -41,4 +41,5 @@ class VerificationResponse(BaseModel):
     llm_claim_analysis_score: float
     confidence_score: float
     xai_explanation: str
+    intent: str = "claim"  # "question" veya "claim"
     metrics: Optional[VerificationMetrics] = None

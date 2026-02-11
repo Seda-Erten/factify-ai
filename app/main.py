@@ -1,27 +1,44 @@
-#main.py
+import os
+import time
+from dotenv import load_dotenv
 from fastapi import FastAPI, BackgroundTasks, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from app import news_scraper, embedding
 from app.models import News, VerificationRequest, VerificationResponse # VerificationRequest ve VerificationResponse eklendi
 from app.db import supabase
+from app.embedding import model as embedding_model
+from app.search_provider import search_realtime_news
 from typing import List, Dict, Any, Set, Optional
 from pydantic import BaseModel
 from datetime import datetime, timedelta
 import re # Tarih çekmek için basit regex
-from openai import OpenAI # OpenAI kütüphanesini import ediyoruz
+from openai import AsyncOpenAI # AsyncOpenAI import ediyoruz
+import asyncio # Paralel işlemler için
 import numpy as np # Numpy kullanımı için
 from app.news_scraper import get_category_from_entry
 
 # embedding.py dosyasındaki yüklü modeli doğrudan kullanıyoruz
-embedding_model = embedding.model
+
+# .env dosyasını yükle
+load_dotenv()
 
 app = FastAPI(title="FactCheck AI Backend", version="0.1.0")
 
-# LM Studio istemcisini yapılandır
-LLM_BASE_URL = "http://localhost:1234/v1"
-LLM_API_KEY = "lm-studio"
-LLM_MODEL_NAME = "lm-studio"
+# CORS ayarları
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"], # Next.js varsayılan adresi
+    allow_credentials=True,
+    allow_methods=["*"], # Tüm metodlara izin ver (GET, POST, PUT vb.)
+    allow_headers=["*"], # Tüm headerlara izin ver
+)
 
-llm_client = OpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY)
+# LLM Yapılandırması ( .env dosyasından okunur)
+LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://localhost:1234/v1")
+LLM_API_KEY = os.getenv("LLM_API_KEY", "lm-studio")
+LLM_MODEL_NAME = os.getenv("LLM_MODEL_NAME", "qwen/qwen3-4b-2507")
+
+llm_client = AsyncOpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY)
 
 @app.get("/")
 async def root():
@@ -195,7 +212,55 @@ def calculate_temporal_score(query_dates: list, news_date_str: str) -> float:
         print(f"Tarih parse hatası: {e}")
         return 0.5  # Tarih parse edilemezse orta puan
 
-def decompose_claims_with_llm(text: str, llm_client) -> list:
+async def refine_search_query_with_llm(text: str, llm_client) -> str:
+    """Kullanıcı metnini teknik ve semantik olarak daha zengin bir arama terimine dönüştürür."""
+    try:
+        prompt = f"""Görevin: Kullanıcının cümlesini bir 'Haber Arama Uzmanı' gibi analiz et ve en doğru sonuçları getirecek 3-5 kelimelik profesyonel bir arama sorgusu üret.
+        
+ÖNEMLİ: Asla kullanıcının niyetini değiştirme. Eğer kullanıcı konut stoğu diyorsa, alakasız (su, elektrik vb.) terimler ekleme.
+
+Kullanıcı Ne Dedi: "{text}"
+
+Örnekler:
+- "Konut stoğu bitiyor" -> "Türkiye konut stoku arzı verileri"
+- "EYT staj mağdurları" -> "EYT staj ve çıraklık yasası haberleri"
+
+Sadece arama terimini yaz, başka hiçbir şey yazma:"""
+        
+        completion = await llm_client.chat.completions.create(
+            model=LLM_MODEL_NAME,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.0,
+            max_tokens=50
+        )
+        return completion.choices[0].message.content.strip().strip('"')
+    except Exception as e:
+        print(f"Query refinement hatası: {e}")
+        return text
+
+async def verify_relevance_with_llm(user_query: str, news_title: str, news_content: str, llm_client) -> bool:
+    """Yapay zeka ile haberin kullanıcı sorgusuyla gerçekten ilgili olup olmadığını teyit eder."""
+    try:
+        prompt = f"""Kullanıcı şunu sordu: "{user_query}"
+Bulunan haber başlığı: "{news_title}"
+Haber özeti: "{news_content[:200]}..."
+
+Bu haber, kullanıcının sorduğu konuyla doğrudan ilgili mi? Sadece konu benzerliği yetmez, niyet de aynı olmalı.
+Örneğin kullanıcı "konut stoğu" diyorsa ama haber "su kesintisi" ise bu İLGİSİZDİR.
+Sadece "EVET" veya "HAYIR" yaz."""
+
+        completion = await llm_client.chat.completions.create(
+            model=LLM_MODEL_NAME,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.0,
+            max_tokens=5
+        )
+        answer = completion.choices[0].message.content.strip().upper()
+        return "EVET" in answer
+    except:
+        return True # Hata durumunda haberi tut
+
+async def decompose_claims_with_llm(text: str, llm_client) -> list:
     """LLM kullanarak metni atomik iddialara ayırır"""
     try:
         prompt = f"""Aşağıdaki metni anlamlı ve doğrulanabilir iddialara ayır. ÖNEMLİ: İlgili bilgileri birleştir, çok küçük parçalara bölme. Örneğin "X olayı Y yerde oldu ve Z ekipleri sevk edildi" gibi birleşik cümleler tek bir iddia olabilir. Sadece birbirinden tamamen bağımsız, farklı konuları içeren iddiaları ayır.
@@ -213,7 +278,7 @@ Yanıtı aşağıdaki JSON formatında ver:
 
 Sadece JSON formatında yanıt ver. Maksimum 3-4 iddia üret, çok fazla parçalama. İlgili bilgileri birleştir:"""
         
-        completion = llm_client.chat.completions.create(
+        completion = await llm_client.chat.completions.create(
             model=LLM_MODEL_NAME,
             messages=[
                 {"role": "system", "content": "Sen bir haber doğrulama asistanısın. Metinleri atomik iddialara ayırmakla görevlisin."},
@@ -237,7 +302,7 @@ Sadece JSON formatında yanıt ver. Maksimum 3-4 iddia üret, çok fazla parçal
         print(f"LLM iddia ayrıştırmasında hata: {e}")
         return [text]  # Hata durumunda orijinal metni tek iddia olarak döndür
 
-def verify_single_claim(claim: str, supabase_client) -> dict:
+async def verify_single_claim(claim: str, supabase_client) -> dict:
     """Tek bir iddianın doğrulanmasını yapar"""
     try:
         # Katman 1: Semantik Vektörleştirme
@@ -251,6 +316,25 @@ def verify_single_claim(claim: str, supabase_client) -> dict:
         
         similar_news = rpc_result.data if rpc_result.data else []
         
+        # Katman 2.5: Canlı Web Araması (Atomic İddia İçin)
+        try:
+            live_items = search_realtime_news(claim, limit=3)
+            if live_items:
+                # Canlı haberler için embedding ve benzerlik hesapla
+                live_texts = [it["title"] + " " + it["content"] for it in live_items]
+                live_embs = embedding_model.encode(live_texts, convert_to_numpy=True)
+                query_emb = np.array(query_embedding, dtype=np.float32)
+                
+                from sentence_transformers import util
+                for i, it in enumerate(live_items):
+                    sim = util.cos_sim(query_emb, live_embs[i]).item()
+                    it["semantic_similarity_score"] = float(sim)
+                    # RPC'den gelen 'distance' formatına uydurmak için (distance = 1 - similarity)
+                    it["distance"] = 1.0 - it["semantic_similarity_score"]
+                    similar_news.append(it)
+        except Exception as e:
+            print(f"Atomic iddia canlı arama hatası: {e}")
+
         if not similar_news:
             return {
                 "claim": claim,
@@ -369,57 +453,52 @@ def calculate_single_claim_metrics(similar_news: list, source_diversity: int,
         "accuracy": round(accuracy, 3)
     }
 
-def generate_xai_explanation_with_llm(claim_verifications: list, confidence_score: float, llm_client, duplicate_info: dict = None) -> str:
-    """LLM kullanarak detaylı XAI açıklaması üretir"""
+async def generate_xai_explanation_with_llm(claim_verifications: list, confidence_score: float, llm_client, similar_news_items: list = None, duplicate_info: dict = None) -> str:
+    """LLM kullanarak doğal, kısa ve insan odaklı bir analiz üretir."""
     try:
-        # İddia doğrulama sonuçlarını özetle
-        claim_summaries = []
-        for verification in claim_verifications:
-            claim_summaries.append(
-                f"İddia: '{verification.get('claim', '')[:50]}...', "
-                f"Güven Skoru: {verification.get('confidence_score', 0.0):.2f}, "
-                f"Benzer Haber Sayısı: {verification.get('similar_news_count', 0)}, "
-                f"Kaynak Çeşitliliği: {verification.get('source_diversity', 0)}"
-            )
-        
-        claims_text = "\n".join(claim_summaries)
-        
-        duplicate_warning = ""
-        if duplicate_info:
-            duplicate_warning = f"\n\nÖNEMLİ: Bu haber, veritabanında bulunan bir haberle neredeyse birebir aynıdır (benzerlik: {duplicate_info['similarity']:.1%}). Haber ID: {duplicate_info['news_id']}, Başlık: '{duplicate_info['title']}'. Bu durum, haberin daha önce yayınlanmış olabileceğini veya çok benzer bir versiyonunun mevcut olduğunu gösterir."
-        
-        prompt = f"""Aşağıdaki genel güven skoru ve iddiaların doğrulanma sonuçlarını kullanarak, bu haberin güvenilirliğini açıklayan, anlaşılır ve akıcı Türkçe bir metin oluştur. Herhangi bir giriş cümlesi kullanmadan doğrudan konuya gir. Max 300 kelime.
-        
-Genel Güven Skoru: {confidence_score:.2f}/100{duplicate_warning}
+        # Haber içeriklerini hikayeleştirmek için temizle
+        sources_summary = []
+        if similar_news_items:
+            for n in similar_news_items[:10]:
+                sources_summary.append({
+                    "baslik": n.get('title', ''),
+                    "ozet": n.get('content', '')[:300],
+                    "kaynak": n.get('source_id', 'Bilinmiyor')
+                })
 
-İddia Doğrulama Sonuçları:
-{claims_text}
+        prompt = f"""Görevin: Bir haber uzmanı olarak kullanıcıya doğal ve samimi bir dille bilgi vermek. 
 
-Lütfen şu unsurlara odaklanarak açıklayıcı bir metin üret:
-1. Genel güven skorunun ne anlama geldiğini
-2. Hangi iddiaların daha güvenilir olduğunu ve nedenini (benzer haber sayısı, kaynak çeşitliliği gibi metrikleri kullanarak)
-3. Sistemin hangi kaynaklara ve tarihlere dayandığını (varsa)
-4. Kullanıcının dikkat etmesi gereken noktaları (örneğin, düşük kaynak çeşitliliği varsa veya duplicate haber tespit edildiyse)
+ÖNEMLİ KURALLAR:
+1. Kesinlikle "Güven Skoru", "Analiz süreci", "Öncelikle", "Bu bağlamda" gibi robotik ve akademik ifadeler kullanma.
+2. Karşında bir arkadaşın varmış gibi doğal konuş. Cevabı en başa yaz, sonra kısa bir açıklama ekle.
+3. SEMANTİK KONTROL: Eğer aşağıdaki haberler (HABERLER) kullanıcının ana mesajıyla (Kullanıcı Ne Sordu/Dedi) uyumlu değilse, sadece aynı kelimeler geçiyor ama konu farklıysa (Örneğin kullanıcı "Konut stoğu bitiyor" diyor ama haberler "TOKİ başvurusu" ile ilgiliyse) bunu dürüstçe fark et. Şöyle diyebilirsin: "Konut konusuyla ilgili bazı haberler var ama senin sorduğun stok azalmasıyla ilgili doğrudan bir veri şu an haberlere yansımış görünmüyor."
+4. Eğer elindeki kaynaklarda bilgi varsa aktar, yoksa veya alakasızsa "Kaynaklarda doğrudan buna dair bir bilgi bulamadım ama ilgili konularda şu haberler var..." diyerek dürüst ol.
+5. Teknik verilerden (0.X skorlar vb.) kaçın, sonucu bir insan gibi yorumla.
 
-Yanıtı doğal, akıcı Türkçe dilde ver:"""
+VERİLER (GROUND TRUTH):
+Güven Seviyesi: {"Çok Güçlü" if confidence_score > 80 else "Makul" if confidence_score > 50 else "Düşük/Yetersiz"}
+Haber Kaynakları: {json.dumps(sources_summary, ensure_ascii=False)}
+
+Kullanıcı Ne Sordu/Dedi: 
+"{claim_verifications[0].get('claim', '') if claim_verifications else 'Haber hakkında'}"
+
+Yukarıdaki haberlere dayanarak uzman bir cevap üret:"""
         
-        completion = llm_client.chat.completions.create(
+        completion = await llm_client.chat.completions.create(
             model=LLM_MODEL_NAME,
             messages=[
-                {"role": "system", "content": "Sen bir haber doğrulama sistemi açıklaması yapan yapay zekâsın. Kullanıcıya teknik detayları anlaşılır şekilde aktarmalısın."},
+                {"role": "system", "content": "Sen samimi, dürüst ve kısa konuşan bir haber uzmanısın."},
                 {"role": "user", "content": prompt}
             ],
             temperature=0.7,
-            max_tokens=800
+            max_tokens=600
         )
         
         return completion.choices[0].message.content.strip()
         
     except Exception as e:
         print(f"LLM ile XAI açıklaması üretilemedi: {e}")
-        # LLM çalışmazsa, elimizdeki metriklere göre açıklayıcı bir fallback üret
-        pieces = []
-        pieces.append(f"Genel güven skoru {confidence_score:.2f}/100; bu değer, haberin genel olarak ne kadar güvenilir görüldüğünü özetler.")
+        return "Şu an teknik bir aksaklık nedeniyle detaylı bir analiz yapamıyorum ama senin için araştırdığım haberleri aşağıda listeledim. Birazdan tekrar denersen çok daha detaylı bir yorum yapabilirim! 😊"
         
         if duplicate_info:
             pieces.append(f"ÖNEMLİ: Bu haber, veritabanında bulunan bir haberle neredeyse birebir aynıdır (benzerlik: {duplicate_info['similarity']:.1%}). Haber ID: {duplicate_info['news_id']}, Başlık: '{duplicate_info['title']}'. Bu durum, haberin daha önce yayınlanmış olabileceğini veya çok benzer bir versiyonunun mevcut olduğunu gösterir.")
@@ -455,29 +534,80 @@ Yanıtı doğal, akıcı Türkçe dilde ver:"""
         )
         return " ".join(pieces)
 
+async def detect_intent_with_llm(text: str, llm_client) -> str:
+    """Metnin bir 'sohbet' mi yoksa 'haber sorgusu' mu olduğunu tespit eder."""
+    
+    # Haber/Bilgi sorgusu olan her şey 'claim' (skorlu) modda çalışmalı
+    # Sadece selamlaşma gibi boş konuşmalar 'chat' (skorsuz) olmalı
+    casual_triggers = ["selam", "merhaba", "naber", "nasılsın", "teşekkür", "sağol", "eyvallah"]
+    text_lower = text.lower().strip()
+    
+    if any(text_lower == trigger for trigger in casual_triggers):
+        return "chat"
+
+    try:
+        # Karmaşık durumlarda LLM'e sor
+        prompt = f"""Analiz et: "{text}"
+Bu sadece bir selamlaşma/sohbet mi yoksa bir haber/bilgi sorgusu mu?
+Haber sorgusuysa sadece "news", sohbetse sadece "chat" yaz."""
+        
+        completion = await llm_client.chat.completions.create(
+            model=LLM_MODEL_NAME,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.0,
+            max_tokens=5
+        )
+        
+        intent = completion.choices[0].message.content.strip().lower()
+        return "chat" if "chat" in intent else "claim"
+    except:
+        return "claim"
+
 @app.post("/verify", response_model=VerificationResponse)
 async def verify_claim(request: VerificationRequest):
     start_time = time.time()  # İşlem süresini ölçmeye başla
+    
+    # Niyet Tespiti (Paralel İşlem İçin Önce Yapılabilir veya Sonra)
+    intent = await detect_intent_with_llm(request.text, llm_client)
+    print(f"Detected Intent: {intent}")
+
     if not embedding_model:
         raise HTTPException(status_code=500, detail="Embedding model not loaded.")
 
-    # Katman 1: Semantik Vektörleştirme
-    print("Layer 1: Semantic Vectorization - Metin vektörleştiriliyor...")
-    query_embedding = embedding_model.encode(request.text, convert_to_numpy=True).tolist()
-    print(f"Layer 1: Semantic Vectorization - Embedding boyutu: {len(query_embedding)}")
+    # Katman 1: Semantik Vektörleştirme ve Sorgu İyileştirme
+    print("Layer 1: Query Refinement - Sorgu zenginleştiriliyor...")
+    refined_query = await refine_search_query_with_llm(request.text, llm_client)
+    print(f"Refined Query: '{refined_query}'")
 
-    # Katman 2: Benzerlik Hesaplama (pgvector kullanarak)
+    print("Layer 1.1: Semantic Vectorization - Metin vektörleştiriliyor...")
+    query_embedding = embedding_model.encode(refined_query, convert_to_numpy=True).tolist()
+    print(f"Layer 1.1: Semantic Vectorization - Embedding boyutu: {len(query_embedding)}")
+
+    # Katman 2 & 2.5: Benzerlik Hesaplama ve Canlı Web Araması (Paralel)
     try:
-        rpc_result = supabase.rpc(
-            "match_news_embeddings", \
-            {"query_embedding": query_embedding, "match_threshold": 0.4, "match_count": 10}\
-        ).execute()
+        print("Layer 2 & 2.5: Parallel Search - DB ve Web Araması başlatılıyor...")
         
-        raw_similar_news_data = rpc_result.data if rpc_result.data else [] # Yeni değişken tanımlandı
-        # Verinin gerçekten bir liste olduğundan emin ol
+        # Supabase RPC ve Serper araması eşzamanlı çalışacak
+        async def fetch_db_news():
+            return supabase.rpc(
+                "match_news_embeddings",
+                {"query_embedding": query_embedding, "match_threshold": 0.42, "match_count": 10} # Eşik 0.42'ye çekildi (Daha esnek)
+            ).execute()
+
+        async def fetch_live_news():
+            # Senkron fonksiyonu thread'de çalıştır - İyileştirilmiş sorgu ile ara
+            return await asyncio.to_thread(search_realtime_news, refined_query, 5)
+
+        db_task = fetch_db_news()
+        live_task = fetch_live_news()
+        
+        rpc_result, live_news_items = await asyncio.gather(db_task, live_task)
+        
+        raw_similar_news_data = rpc_result.data if rpc_result.data else []
         if not isinstance(raw_similar_news_data, list):
             raw_similar_news_data = []
-        print(f"Layer 2: Similarity Calculation - {len(raw_similar_news_data)} benzer haber bulundu.")
+        
+        print(f"Layer 2: DB - {len(raw_similar_news_data)} haber, Layer 2.5: Web - {len(live_news_items)} haber bulundu.")
 
         similar_news_items = [] # Boş liste başlangıçta tanımlandı
         if raw_similar_news_data:
@@ -500,10 +630,56 @@ async def verify_claim(request: VerificationRequest):
                         "source_id": item["source_id"],
                         "semantic_similarity_score": similarity_score
                     })
-        # else bloğu kaldırıldı, çünkü similar_news_items zaten boş liste olarak başlatıldı.
+        
+        if live_news_items:
+            # Canlı haberler için embedding ve benzerlik skoru hesapla
+            print(f"Layer 2.5: processing {len(live_news_items)} live news items...")
+            live_texts = [item["title"] + " " + item["content"] for item in live_news_items]
+            live_embeddings = embedding_model.encode(live_texts, convert_to_numpy=True)
+            
+            from sentence_transformers import util
+            query_emb_tensor = np.array(query_embedding, dtype=np.float32)
+            
+            for i, item in enumerate(live_news_items):
+                cos_sim = util.cos_sim(query_emb_tensor, live_embeddings[i]).item()
+                if cos_sim >= 0.42: # Canlı sonuçlar için de 0.42 eşiği
+                    item["semantic_similarity_score"] = float(cos_sim)
+                    similar_news_items.append(item)
+            
+            print(f"Layer 2.5: Added {len(live_news_items)} live news items with scores.")
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Benzer haberler çekilirken hata oluştu: {e}")
+        print(f"Haber çekme veya işleme sırasında hata oluştu: {e}")
+        # similar_news_items zaten boş liste olarak başlatıldı veya önceki adımlardan verisi var.
+
+    # ÖNEMLİ: Tüm haberleri (DB + Live) benzerlik skoruna göre azalan sırada sırala ve 0.42 altını tamamen temizle
+    print(f"Layer 2.7: Filtering and Verifying {len(similar_news_items)} items...")
+    if similar_news_items:
+        # LLM ile nihai alaka kontrolü (Paralel)
+        verifications = await asyncio.gather(*[
+            verify_relevance_with_llm(request.text, n["title"], n["content"], llm_client) 
+            for n in similar_news_items[:5] # Sadece top 5 için yapalım hız adına
+        ])
+        
+        # Filtrele
+        filtered_items = []
+        for i, n in enumerate(similar_news_items):
+            if i < len(verifications):
+                if verifications[i]:
+                    filtered_items.append(n)
+            else:
+                # Top 5 dışındakiler zaten düşük skorlu olduğu için tutalım veya elleyelim? 
+                # Güvenlik için top 5 dışındakileri de 0.50 eşiğiyle tutalım
+                if n.get("semantic_similarity_score", 0) >= 0.50:
+                    filtered_items.append(n)
+                    
+        similar_news_items = sorted(
+            filtered_items, 
+            key=lambda x: x.get("semantic_similarity_score", 0), 
+            reverse=True
+        )
+        print(f"Layer 2.7: Final List - {len(similar_news_items)} haber kaldı.")
+        print(f"Layer 2.7: Ranking - Tüm haberler ({len(similar_news_items)}) benzerlik skoruna göre yeniden sıralandı.")
 
     # Katman 3: Çapraz Kaynak Doğrulama
     print("Layer 3: Cross-Source Verification - Kaynak çeşitliliği analiz ediliyor...")
@@ -515,35 +691,32 @@ async def verify_claim(request: VerificationRequest):
         source_id = news_item["source_id"]
         unique_source_ids.add(source_id)
         
+        # Eğer haber "Live Web" ise, genel olarak güvenilir kabul et (Varsayılan 0.7)
+        if news_item.get("is_live"):
+            source_reliability_scores.append(0.7)
+            continue
+
         # Kaynağın güvenilirlik skorunu veritabanından al
         try:
             source_result = supabase.table("sources").select("reliability_score").eq("id", source_id).execute()
-            if source_result.data and isinstance(source_result.data, list) and len(source_result.data) > 0:
-                # source_result.data[0]'ın gerçekten bir sözlük olduğundan emin ol
-                if isinstance(source_result.data[0], dict):
-                    reliability = source_result.data[0].get("reliability_score", 0.5)
-                    # Güvenilirlik skorunu 0-1 aralığına sınırla
-                    try:
-                        reliability = float(str(reliability))
-                        reliability = max(0.0, min(1.0, reliability))
-                    except (ValueError, TypeError):
-                        reliability = 0.5  # Geçersiz değer durumunda varsayılan
-                    source_reliability_scores.append(reliability)
-                else:
-                    source_reliability_scores.append(0.5)  # Varsayılan değer
+            if source_result.data and len(source_result.data) > 0:
+                reliability = source_result.data[0].get("reliability_score", 0.6)
+                source_reliability_scores.append(max(0.0, min(1.0, float(reliability))))
             else:
-                source_reliability_scores.append(0.5)  # Varsayılan değer
-        except Exception as e:
-            print(f"Kaynak güvenilirlik skoru alınırken hata: {e}")
-            source_reliability_scores.append(0.5)  # Varsayılan değer
+                source_reliability_scores.append(0.6)
+        except:
+            source_reliability_scores.append(0.5)
     
-    # Kaynak çeşitliliği skoru (3+ kaynak ideal)
-    source_diversity_score = min(len(unique_source_ids) / 3.0, 1.0)
+    # Kaynak çeşitliliği skoru (Daha cömert: 2+ kaynak çok iyi, 5+ mükemmel)
+    source_count = len(unique_source_ids)
+    if source_count >= 5: source_diversity_score = 1.0
+    elif source_count >= 3: source_diversity_score = 0.9
+    elif source_count >= 1: source_diversity_score = 0.7
+    else: source_diversity_score = 0.0
     
     # Ortalama kaynak güvenilirlik skoru
     avg_source_reliability = sum(source_reliability_scores) / len(source_reliability_scores) if source_reliability_scores else 0.5
-    print(f"Layer 3: Cross-Source Verification - {len(unique_source_ids)} farklı kaynak, Kaynak çeşitliliği skoru: {source_diversity_score:.2f}, Ortalama güvenilirlik: {avg_source_reliability:.2f}")
-
+    
     # Katman 4: Zamansal Tutarlılık Analizi (Geliştirilmiş)
     query_dates = extract_dates_from_text(request.text)
     temporal_scores = []
@@ -558,30 +731,21 @@ async def verify_claim(request: VerificationRequest):
     temporal_penalty_score = 1.0 - avg_temporal_score
     print(f"Layer 4: Temporal Consistency Analysis - Zamansal Ceza Skoru: {temporal_penalty_score:.2f}")
 
-    # Layer 5: LLM-Based Claim Parsing (Geliştirilmiş)
-    llm_claim_analysis_score = 0.5 # Varsayılan değer
-    xai_llm_analysis = ""
-    decomposed_claims = []
-    claim_verifications = []
-
+    # Katman 5: LLM iddia analizi (Paralel)
     try:
-        print("Layer 5: LLM-Based Claim Parsing - LLM ile iddia analizi başlatılıyor...")
+        print("Layer 5: LLM-Based Claim Parsing - Paralel iddia analizi başlatılıyor...")
+        decomposed_claims = await decompose_claims_with_llm(request.text, llm_client)
+        print(f"Layer 5: LLM-Based Claim Parsing - {len(decomposed_claims)} iddia ayrıştırıldı.")
         
-        # Metni atomik iddialara ayır
-        decomposed_claims = decompose_claims_with_llm(request.text, llm_client)
-        print(f"Layer 5: LLM-Based Claim Parsing - Ayrıştırılan iddia sayısı: {len(decomposed_claims)}")
+        # Tüm iddiaları aynı anda doğrula (Paralel)
+        claim_verifications = await asyncio.gather(*[verify_single_claim(c, supabase) for c in decomposed_claims])
         
-        # Her iddia için ayrı doğrulama yap
-        for claim in decomposed_claims:
-            verification_result = verify_single_claim(claim, supabase)
-            claim_verifications.append(verification_result)
-        
-        # İddia skorlarını ağırlıklı ortalama ile hesapla (en düşük skor da dikkate alınır ama tek başına belirleyici değil)
+        # İddia skorlarını ağırlıklı ortalama ile hesapla
         if claim_verifications:
             claim_scores = [v.get("confidence_score", 0.0) for v in claim_verifications]
             min_claim_score = min(claim_scores)
             avg_claim_score = sum(claim_scores) / len(claim_scores) if claim_scores else 0.0
-            # Ağırlıklı ortalama: %70 ortalama, %30 minimum (düşük skorlu iddialar da önemli ama tek başına belirleyici değil)
+            # Ağırlıklı ortalama: %70 ortalama, %30 minimum
             llm_claim_analysis_score = (avg_claim_score * 0.7) + (min_claim_score * 0.3)
             
             # Detaylı XAI açıklaması
@@ -597,59 +761,54 @@ async def verify_claim(request: VerificationRequest):
 
     except Exception as e:
         print(f"Layer 5: LLM-Based Claim Parsing - LLM çağrısında hata oluştu: {e}")
-        llm_claim_analysis_score = 0.3 # Hata durumunda düşük skor
+        llm_claim_analysis_score = 0.3
         xai_llm_analysis = f"LLM analizi hatası: {e}"
 
     # Layer 6: Final Decision and XAI Engine (Geliştirilmiş)
     print("Layer 6: Final Decision & XAI Generation - Genel güven skoru hesaplanıyor...")
-    # Skorları birleştirerek genel bir güven skoru hesapla (geliştirilmiş ağırlıklar)
-    # Kullanıcı metni habere çok benziyorsa benzerliğe daha fazla ağırlık veriyoruz.
+    
+    # Ağırlıklarda benzerliğe %60, çeşitliliğe %20 vererek skoru daha cömert yapalım
     weights = {
-        "similarity": 0.4,
-        "source_diversity": 0.2,
-        "source_reliability": 0.15,
-        "temporal_consistency": 0.1,
-        "llm_analysis": 0.15
+        "similarity": 0.6,        # Benzerlik en önemli kriter
+        "source_diversity": 0.2,   # Kaynak çokluğu
+        "source_reliability": 0.05, 
+        "temporal_consistency": 0.05,
+        "llm_analysis": 0.1
     }
 
-    # Similarity skoru: semantic_similarity_score zaten 0-1 aralığında
-    avg_similarity = np.mean([n["semantic_similarity_score"] for n in similar_news_items]) if similar_news_items else 0.0
-    similarity_score_normalized = float(avg_similarity)
+    # Similarity skoru: Daha gerçekçi bir eğri (0.5 benzerlik -> 0.5 puan gibi linear)
+    if similar_news_items:
+        max_similarity = max(n["semantic_similarity_score"] for n in similar_news_items)
+        # 100/100 almak için artık benzerliğin gerçekten 0.9+ olması gerekecek
+        similarity_score_normalized = float(max_similarity)
+        similarity_score_normalized = min(1.0, similarity_score_normalized)
+    else:
+        similarity_score_normalized = 0.0
 
+    print(f"Debug - Similarity Score: {similarity_score_normalized:.2f}, Diversity: {source_diversity_score:.2f}")
+
+    # Bonusları kaldırıyoruz veya daha etkili bir ağırlığa yayıyoruz
     confidence_score = (
-        similarity_score_normalized * weights["similarity"] +
-        source_diversity_score * weights["source_diversity"] +
-        avg_source_reliability * weights["source_reliability"] +
-        avg_temporal_score * weights["temporal_consistency"] +
-        llm_claim_analysis_score * weights["llm_analysis"]
-    ) * 100  # 0-100 arası bir skor için
+        similarity_score_normalized * 0.5 + 
+        source_diversity_score * 0.2 + 
+        llm_claim_analysis_score * 0.3
+    ) * 100
+    
+    confidence_score = min(100.0, float(confidence_score))
 
     # Duplicate detection: Eğer kullanıcı metni, bulunan haberlerden birine neredeyse birebir benziyorsa
     duplicate_detected = False
     duplicate_info = None
+    # Boosted floor'ları da daha makul seviyeye çekiyoruz (0.95 benzerlik olsa bile 90-95 arası kalsın)
     if similar_news_items:
         max_similarity = max(n["semantic_similarity_score"] for n in similar_news_items)
         if max_similarity >= 0.95:
-            # Çok yüksek benzerlik - muhtemelen aynı haber veya çok benzer bir versiyonu
-            duplicate_detected = True
-            duplicate_news = next(n for n in similar_news_items if n["semantic_similarity_score"] == max_similarity)
-            duplicate_info = {
-                "news_id": duplicate_news["id"],
-                "title": duplicate_news["title"],
-                "url": duplicate_news["url"],
-                "similarity": max_similarity
-            }
-            # Çok yüksek benzerlik durumunda, en az %85 güven tabanı olsun
-            boosted_floor = max_similarity * 100 * 0.9  # örn. 0.95 -> 85.5
-            confidence_score = max(confidence_score, boosted_floor)
-        elif max_similarity >= 0.9:
-            # Yüksek benzerlik durumunda, en az %85 güven tabanı olsun
-            boosted_floor = max_similarity * 100 * 0.9  # örn. 0.95 -> 85.5
-            confidence_score = max(confidence_score, boosted_floor)
+            # Sadece aşırı yüksek benzerlikte bir taban koyuyoruz
+            confidence_score = max(confidence_score, 90.0)
 
     # LLM tabanlı detaylı XAI açıklaması üret
     print("Layer 6: Final Decision & XAI Generation - XAI açıklaması üretiliyor...")
-    llm_xai_explanation = generate_xai_explanation_with_llm(claim_verifications, float(confidence_score), llm_client, duplicate_info)
+    llm_xai_explanation = await generate_xai_explanation_with_llm(claim_verifications, float(confidence_score), llm_client, similar_news_items, duplicate_info)
     
     # Geliştirilmiş XAI açıklaması
     xai_explanation = llm_xai_explanation
@@ -663,14 +822,45 @@ async def verify_claim(request: VerificationRequest):
     )
     metrics_data["processing_time_ms"] = processing_time_ms
 
+    # Supabase'e kaydet (fact_checks tablosu)
+    try:
+        # news_id belirle: Eğer duplicate tespit edildiyse onun ID'si, yoksa en benzer haberin ID'si, yoksa None
+        target_news_id = None
+        
+        # Aday ID'yi belirle
+        raw_id = None
+        if duplicate_info:
+            raw_id = duplicate_info.get("news_id")
+        elif similar_news_items:
+            raw_id = similar_news_items[0].get("id")
+            
+        # Sadece tamsayı ise kabul et (Live haber ID'leri 'live_...' şeklinde string olduğu için filtrelenmeli)
+        if isinstance(raw_id, int):
+            target_news_id = raw_id
+
+        insert_data = {
+            "claim": request.text,
+            "fact_score": float(confidence_score),
+            "explanation": xai_explanation,
+            "model_used": LLM_MODEL_NAME,
+            "news_id": target_news_id,
+            "checked_at": datetime.now().isoformat()
+        }
+        
+        supabase.table("fact_checks").insert(insert_data).execute()
+        print(f"Layer 7: Database Persistence - Sonuç 'fact_checks' tablosuna kaydedildi. News ID: {target_news_id}")
+    except Exception as e:
+        print(f"Layer 7: Database Persistence - Kaydetme sırasında hata: {e}")
+
     return {
         "message": "Verification process completed",
         "query_embedding": query_embedding,
-        "similar_news": similar_news_items,
+        "similar_news": [n for n in similar_news_items if n.get("semantic_similarity_score", 0) > 0.30],
         "source_diversity_score": source_diversity_score,
         "temporal_penalty_score": temporal_penalty_score,
         "llm_claim_analysis_score": llm_claim_analysis_score,
         "confidence_score": confidence_score,
         "xai_explanation": xai_explanation,
+        "intent": intent,
         "metrics": metrics_data
     }
