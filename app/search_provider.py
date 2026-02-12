@@ -1,3 +1,10 @@
+"""
+SEARCH PROVIDER MODÜLÜ (REAL-TIME SEARCH)
+----------------------------------------
+Bu dosya, Serper.dev API kullanarak Google News üzerinde canlı arama yapar.
+Veritabanında bulunmayan güncel haberleri internetten çekerek 
+doğrulama sürecine (RAG) dahil eder.
+"""
 import os
 import requests
 import json

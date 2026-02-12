@@ -1,4 +1,11 @@
-﻿* {
+﻿/*
+ * GLOBAL STYLESHEET (CSS)
+ * -----------------------
+ * Bu dosya, tüm uygulamanın görsel tasarımını, modern karanlık temasını (Dark Mode),
+ * animasyonlarını ve bileşen stillerini içerir. Glassmorphism, neon parlamalar
+ * ve lüks (premium) sayfa geçişleri burada tanımlanmıştır.
+ */
+* {
     margin: 0;
     padding: 0;
     box-sizing: border-box;

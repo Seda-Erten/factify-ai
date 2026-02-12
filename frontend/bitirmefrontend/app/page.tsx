@@ -1,3 +1,13 @@
+/**
+ * ANA SAYFA BİLEŞENİ (MAIN APPLICATION PAGE)
+ * -----------------------------------------
+ * Bu dosya, FactCheck AI uygulamasının tüm arayüzünü ve kullanıcı etkileşimlerini yönetir.
+ * Temel özellikler:
+ * - Three.js tabanlı 3D arka plan ve parçacık sistemleri.
+ * - Framer Motion ve Vanilla CSS animasyonları (Spotlight, Parallax, Reveal).
+ * - Backend API (verifyClaim) entegrasyonu ve sonuçların dashboard üzerinde gösterimi.
+ * - Haber kategorizasyonu ve güven skoru metriklerinin görselleştirilmesi.
+ */
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
@@ -8,12 +18,16 @@ export default function Home() {
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const spotlightRef = useRef<HTMLDivElement>(null)
 
-    // Analysis State
-    const [analysisText, setAnalysisText] = useState('')
-    const [isAnalyzing, setIsAnalyzing] = useState(false)
-    const [analysisResult, setAnalysisResult] = useState<any>(null)
-    const [analysisError, setAnalysisError] = useState<string | null>(null)
+    // DURUM YÖNETİMİ (STATE MANAGEMENT)
+    const [analysisText, setAnalysisText] = useState('') // Kullanıcının kutuya yazdığı metin
+    const [isAnalyzing, setIsAnalyzing] = useState(false) // Analiz devam ediyor mu? (Loading spinner için)
+    const [analysisResult, setAnalysisResult] = useState<any>(null) // Backend'den gelen analiz raporu
+    const [analysisError, setAnalysisError] = useState<string | null>(null) // Olası hata mesajları
 
+    /**
+     * "Analiz Et" butonuna tıklandığında çalışan ana fonksiyon.
+     * Backend'deki /verify endpoint'ine gider.
+     */
     const handleAnalyze = async () => {
         if (!analysisText.trim()) return
 
@@ -22,8 +36,9 @@ export default function Home() {
         setAnalysisResult(null)
 
         try {
+            // api-client.ts içindeki fonksiyonu çağırıyoruz
             const data = await verifyClaim(analysisText)
-            setAnalysisResult(data)
+            setAnalysisResult(data) // Sonuçları ekrana basması için state'e kaydediyoruz
         } catch (err: any) {
             setAnalysisError(err.message || 'Bir hata oluştu. Lütfen tekrar deneyin.')
         } finally {
@@ -32,29 +47,27 @@ export default function Home() {
     }
 
     useEffect(() => {
-        // Page Loader
+        // SAYFA YÜKLENİYOR EKRANI (Page Loader)
         const loader = document.getElementById('pageLoader')
         if (loader) {
             setTimeout(() => loader.classList.add('hidden'), 1500)
         }
 
-        // Header scroll effect
+        // HEADER KAYDIRMA EFEKTİ (Scrolled Effect)
         const header = document.getElementById('header')
         const handleScroll = () => {
             if (header) {
-                if (window.scrollY > 50) {
-                    header.classList.add('scrolled')
-                } else {
-                    header.classList.remove('scrolled')
-                }
+                if (window.scrollY > 50) header.classList.add('scrolled')
+                else header.classList.remove('scrolled')
             }
         }
         window.addEventListener('scroll', handleScroll)
 
-        // Initialize Three.js
+        // 3D ARKA PLAN (Three.js) BAŞLATMA
         initThreeJS()
 
-        // Spotlight effect
+        // FARE TAKİP EDEN IŞIK (Spotlight Effect)
+        // Neden?: Kullanıcıya modern ve interaktif bir teknoloji hissi vermek için.
         const spotlight = document.createElement('div')
         spotlight.className = 'spotlight'
         document.body.appendChild(spotlight)
@@ -166,31 +179,26 @@ export default function Home() {
         }
         window.addEventListener('scroll', handleAuroraScroll)
 
-        // Back to top and reveal animations
+        // EKran Aşağı Kaydırıldığında Animasyonları Tetikle (Reveal on Scroll)
         const handleScrollAnimations = () => {
             const backToTop = document.getElementById('backToTop')
             if (backToTop) {
-                if (window.scrollY > 500) {
-                    backToTop.classList.add('visible')
-                } else {
-                    backToTop.classList.remove('visible')
-                }
+                if (window.scrollY > 500) backToTop.classList.add('visible')
+                else backToTop.classList.remove('visible')
             }
 
             document.querySelectorAll('.reveal-on-scroll').forEach(reveal => {
-                const windowHeight = window.innerHeight
                 const elementTop = reveal.getBoundingClientRect().top
-                const elementVisible = 150
-                if (elementTop < windowHeight - elementVisible) {
+                if (elementTop < window.innerHeight - 150) {
                     reveal.classList.add('revealed')
                 }
             })
         }
         window.addEventListener('scroll', handleScrollAnimations)
 
+        // Temizlik: Sayfadan çıkıldığında dinleyicileri kaldırıyoruz (Bellek sızıntısı önleme)
         return () => {
             window.removeEventListener('scroll', handleScroll)
-            window.removeEventListener('scroll', handleAuroraScroll)
             window.removeEventListener('scroll', handleScrollAnimations)
             document.removeEventListener('mousemove', handleMouseMove)
             spotlight.remove()
@@ -394,7 +402,7 @@ export default function Home() {
                 <div className="glow-orb glow-orb-3"></div>
 
                 <div className="hero-split">
-                    {/* Left: Main Content */}
+                    {/* SOL TARAF: Ana Başlık ve Açıklamalar */}
                     <div className="hero-content">
                         <div className="hero-badge">
                             <div className="live-dot"></div>
@@ -414,6 +422,7 @@ export default function Home() {
                         </p>
 
                         <div className="hero-cta-group">
+                            {/* Scroll butonu: Kullanıcıyı sayfadaki analiz bölümüne kaydırır */}
                             <button className="btn-hero-primary" onClick={() => document.querySelector('.analysis-section')?.scrollIntoView({ behavior: 'smooth' })}>
                                 Analize Başla
                             </button>
@@ -421,7 +430,6 @@ export default function Home() {
                                 Nasıl Çalışır?
                             </a>
                         </div>
-
                     </div>
 
                     {/* Right: Featured News Card */}
@@ -526,10 +534,12 @@ export default function Home() {
                         </div>
                     )}
 
+                    {/* ANALİZ SONUÇ DASHBOARD'U: Backend'den sonuç gelince görünür */}
                     {analysisResult && (
                         <div className="analysis-result-dashboard">
                             <div className="result-main-card">
                                 <div className="result-header">
+                                    {/* Güven Skoru Grafiği: %0-100 arası dairesel gösterim */}
                                     {analysisResult.intent !== 'chat' && (
                                         <div className="confidence-meter">
                                             <svg viewBox="0 0 36 36" className="circular-chart">
@@ -547,10 +557,12 @@ export default function Home() {
                                     )}
                                     <div className="result-summary">
                                         <h3>{analysisResult.intent === 'chat' ? 'Asistan' : 'Analiz Özeti'}</h3>
+                                        {/* XAI: Yapay zekanın insansı açıklaması */}
                                         <p>{analysisResult.xai_explanation}</p>
                                     </div>
                                 </div>
 
+                                {/* Skor Metrikleri: Backend'den gelen teknik detaylar */}
                                 <div className="metrics-grid">
                                     <div className="metric-item">
                                         <span className="metric-label">Kaynak Çeşitliliği</span>

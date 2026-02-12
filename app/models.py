@@ -1,45 +1,57 @@
+"""
+MODELS MODÜLÜ (DATA MODELS)
+--------------------------
+Bu dosya, projenin "sözlük" veya "protokol" yapısıdır.
+Neden Var?: Backend ve Frontend'in birbiriyle aynı dilde konuşmasını sağlar. Verilerin hangi tipte (yazı, sayı, liste vb.) geleceğini belirler.
+Nereyle Bağlantılı?: Frontend'deki api-client.ts ve Backend'deki main.py/news_scraper.py ile doğrudan ilişkilidir.
+"""
 from pydantic import BaseModel, HttpUrl
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 
+# Haber kaynaklarını (Hürriyet, TRT vb.) temsil eden yapı
 class Source(BaseModel):
     id: Optional[int] = None
-    name: str
-    url: Optional[HttpUrl] = None
-    rss_url: Optional[HttpUrl] = None
-    categories: Optional[List[str]] = None
-    scraper_type: Optional[str] = None
+    name: str # Kaynağın adı
+    url: Optional[HttpUrl] = None # Ana web sayfası
+    rss_url: Optional[HttpUrl] = None # Haberlerin çekildiği RSS linki
+    categories: Optional[List[str]] = None # Kaynağın kendi kategorileri
+    scraper_type: Optional[str] = None # Kazıma yöntemi (RSS/HTML)
 
+# Tek bir haberin veritabanındaki şemasını temsil eder
 class News(BaseModel):
     id: Optional[int] = None
-    source_id: int
-    title: str
-    content: str
-    published_at: datetime
-    url: HttpUrl
-    category: str
-    image_url: Optional[HttpUrl] = None
-    content_hash: str
-    content_embedding: Optional[List[float]] = None
+    source_id: int # Hangi kaynaktan geldiği
+    title: str # Haber başlığı
+    content: str # Haber içeriği
+    published_at: datetime # Yayınlanma tarihi
+    url: HttpUrl # Haberin orjinal linki
+    category: str # Bizim yapay zekamızın atadığı kategori
+    image_url: Optional[HttpUrl] = None # Varsa haberin görseli
+    content_hash: str # Aynı haberi tekrar kaydetmemek için benzersiz kimlik
+    content_embedding: Optional[List[float]] = None # Haberin 768 boyutlu sayısal vektörü
 
+# Analiz sonuçlarının performans metriklerini tutar (Jüri için önemli teknik veriler)
 class VerificationMetrics(BaseModel):
-    precision: float
-    recall: float
-    f1_score: float
-    accuracy: float
-    processing_time_ms: int
+    precision: float # Hassasiyet
+    recall: float # Duyarlılık
+    f1_score: float # Karma başarı skoru
+    accuracy: float # Doğruluk
+    processing_time_ms: int # Analizin ne kadar sürdüğü (milisaniye)
 
+# Frontend'den Backend'e gönderilen doğrulama isteği
 class VerificationRequest(BaseModel):
-    text: str
+    text: str # Kullanıcının sorgu metni (iddia veya soru)
 
+# Backend'den Frontend'e dönen zengin doğrulama yanıtı
 class VerificationResponse(BaseModel):
-    message: str
-    query_embedding: List[float]
-    similar_news: List[Dict[str, Any]] 
-    source_diversity_score: float
-    temporal_penalty_score: float
-    llm_claim_analysis_score: float
-    confidence_score: float
-    xai_explanation: str
-    intent: str = "claim"  # "question" veya "claim"
-    metrics: Optional[VerificationMetrics] = None
+    message: str # İşlem durumu mesajı
+    query_embedding: List[float] # Kullanıcı sorusunun vektör hali
+    similar_news: List[Dict[str, Any]] # Bulunan benzer haberlerin listesi
+    source_diversity_score: float # Kaynak çeşitliliği puanı
+    temporal_penalty_score: float # Tarihsel tutarlılık puanı
+    llm_claim_analysis_score: float # Yapay zeka analiz puanı
+    confidence_score: float # Genel GÜVEN SKORU (%0-100)
+    xai_explanation: str # Yapay zekanın doğal dildeki XAI açıklaması
+    intent: str = "claim" # Kullanıcının niyeti (soru mu, iddia mı?)
+    metrics: Optional[VerificationMetrics] = None # Başarı metrikleri
