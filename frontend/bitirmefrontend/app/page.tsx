@@ -496,7 +496,7 @@ export default function Home() {
                         <div className="analysis-input-wrapper">
                             <textarea
                                 className="analysis-input"
-                                placeholder="Bir haber girin veya dünyada neler olup bittiğini sorun (Örn: Amerika-İran savaşı çıktı mı?)..."
+                                placeholder="Bir haber girin veya dünyada neler olup bittiğini sorun..."
                                 value={analysisText}
                                 onChange={(e) => setAnalysisText(e.target.value)}
                             />
