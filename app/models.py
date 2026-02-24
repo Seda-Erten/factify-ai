@@ -52,6 +52,7 @@ class VerificationResponse(BaseModel):
     temporal_penalty_score: float # Tarihsel tutarlılık puanı
     llm_claim_analysis_score: float # Yapay zeka analiz puanı
     confidence_score: float # Genel GÜVEN SKORU (%0-100)
+    verdict: str = "BELİRSİZ" # Yeni: Evet, Hayır, Tartışmalı, Belirsiz, Cevaplandı, Sohbet
     xai_explanation: str # Yapay zekanın doğal dildeki XAI açıklaması
     intent: str = "claim" # Kullanıcının niyeti (soru mu, iddia mı?)
     metrics: Optional[VerificationMetrics] = None # Başarı metrikleri
