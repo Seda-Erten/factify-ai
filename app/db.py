@@ -9,13 +9,10 @@ import os
 from dotenv import load_dotenv
 from supabase import create_client
 
-# .env dosyasındaki gizli değişkenleri (URL ve KEY) belleğe yükler
+
 load_dotenv()
 
-# Supabase bağlantı bilgilerini çevresel değişkenlerden alır
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
-# Merkezi veritabanı istemcisini oluşturur. 
-# Projenin her yerinden 'from app.db import supabase' diyerek bu nesneye ulaşılır.
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)

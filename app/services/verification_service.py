@@ -3,7 +3,7 @@ import asyncio
 import numpy as np
 from datetime import datetime
 from app.services import llm_service
-from app.utils import extract_dates_from_text, calculate_temporal_score, calculate_verification_metrics
+from app.utils import extract_dates_from_text, calculate_temporal_relevance, calculate_verification_metrics
 from app.search_provider import search_realtime_news
 from app.embedding import model as embedding_model
 
@@ -43,7 +43,7 @@ async def verify_single_claim(claim: str, supabase_client) -> dict:
         source_diversity_score = min(len(unique_sources) / 3.0, 1.0)
         
         claim_dates = extract_dates_from_text(claim)
-        temporal_scores = [calculate_temporal_score(claim_dates, item["published_at"]) for item in similar_news]
+        temporal_scores = [calculate_temporal_relevance(item.get("published_at"), claim) for item in similar_news]
         avg_temporal_score = sum(temporal_scores) / len(temporal_scores) if temporal_scores else 1.0
         
         avg_similarity = 1 - (sum(item.get('distance', 0.5) for item in similar_news) / len(similar_news))
@@ -63,16 +63,17 @@ async def verify_single_claim(claim: str, supabase_client) -> dict:
 async def process_verification(request_text: str, supabase_client):
     """
     7 katmanlı doğrulama sürecini yöneten ana fonksiyon.
+    ULTRA OPTİMİZE EDİLMİŞ VERSİYON
     """
     start_time = time.time()
     
-    # Niyet Tespiti
+    # Katman 1: Niyet Tespiti
+    print(f"Layer 1: Intent Detection...")
     intent = await llm_service.detect_intent_with_llm(request_text)
     print(f"Detected Intent: {intent}")
 
     current_date = datetime.now().strftime("%d %B %Y")
 
-    # Chat senaryosu
     if intent == "chat":
         xai_explanation = await llm_service.generate_xai_explanation_with_llm(
             [], 0.0, intent="chat", verdict="SOHBET", user_query=request_text, current_date=current_date
@@ -90,16 +91,17 @@ async def process_verification(request_text: str, supabase_client):
             "metrics": {"precision": 0, "recall": 0, "f1_score": 0, "accuracy": 0, "processing_time_ms": int((time.time() - start_time) * 1000)}
         }
 
-    # Katman 1: Sorgu İyileştirme
-    print(f"Layer 1: Query Refinement (Tarih: {current_date})...")
-    refined_query = await llm_service.refine_search_query_with_llm(request_text, current_date=current_date)
+    # Katman 2: Sorgu İyileştirme
+    if len(request_text.split()) > 4:
+        print(f"Layer 2: Query Refinement (Tarih: {current_date})...")
+        refined_query = await llm_service.refine_search_query_with_llm(request_text, current_date=current_date)
+    else:
+        refined_query = request_text
     print(f"Refined Query: '{refined_query}'")
 
-    # Katman 1.1: Vektörleştirme
+    # Katman 3: Vektörleştirme ve Arama
+    print("Layer 3: Vectorization & Search...")
     query_embedding = embedding_model.encode(refined_query, convert_to_numpy=True).tolist()
-
-    # Katman 2 & 2.5: Arama
-    print("Layer 2 & 2.5: Parallel Search...")
     similar_news_items = []
     
     async def fetch_db_news():
@@ -116,15 +118,12 @@ async def process_verification(request_text: str, supabase_client):
     rpc_result, live_news_items = await asyncio.gather(db_task, live_task)
     
     raw_db_news = rpc_result.data if rpc_result.data else []
-    print(f"Layer 2: DB - {len(raw_db_news)} haber bulundu.")
-    
     for item in raw_db_news:
         distance = item.get('distance', 1.0)
         item["semantic_similarity_score"] = 1 - distance
         similar_news_items.append(item)
     
     if live_news_items:
-        print(f"Layer 2.5: Web - {len(live_news_items)} haber bulundu.")
         live_texts = [item["title"] + " " + item["content"] for item in live_news_items]
         live_embeddings = embedding_model.encode(live_texts, convert_to_numpy=True)
         from sentence_transformers import util
@@ -135,74 +134,91 @@ async def process_verification(request_text: str, supabase_client):
                 item["semantic_similarity_score"] = float(sim)
                 similar_news_items.append(item)
 
-    # Filtreleme ve Yeniden Sıralama (Zekaya dayalı kesin filtreleme)
-    print(f"Layer 2.7: Strict Smart Filtering...")
+    # Katman 4: Filtreleme ve Yeniden Sıralama
     if similar_news_items:
-        # Daha geniş bir havuzu (15 haber) LLM denetimine sok
-        to_verify = similar_news_items[:15]
-        verifications = await asyncio.gather(*[
-            llm_service.verify_relevance_with_llm(request_text, n["title"], n["content"]) 
-            for n in to_verify
-        ])
+        print(f"Layer 4: Ultra-Fast Filtering...")
+        # 1. Aşama: Bariz eşleşmeleri direkt onayla (>0.85)
+        top_items = sorted(similar_news_items, key=lambda x: x.get("semantic_similarity_score", 0), reverse=True)[:10]
+        verified_items = [n for n in top_items if n.get("semantic_similarity_score", 0) > 0.85]
+        for n in verified_items: n["semantic_similarity_score"] += 0.50
         
-        verified_items = []
-        for i, n in enumerate(to_verify):
-            # SADECE yapay zekanın "EVET" dediği haberleri kabul et
-            # Matematiksel puan (Uyum %) ne kadar yüksek olursa olsun, LLM "Hayır" derse elenir.
-            if i < len(verifications) and verifications[i]:
-                # LLM tarafından onaylananlara ufak bir skor bonusu vererek en başa taşı
-                n["semantic_similarity_score"] += 0.50 
-                verified_items.append(n)
+        # 2. Aşama: Geri kalanları TOPLU kontrol et (1 LLM Çağrısı)
+        to_verify = [n for n in top_items if 0.45 <= n.get("semantic_similarity_score", 0) <= 0.85]
+        if to_verify:
+            verifications = await llm_service.batch_verify_relevance_with_llm(request_text, to_verify)
+            for i, is_relevant in enumerate(verifications):
+                if is_relevant:
+                    to_verify[i]["semantic_similarity_score"] += 0.50
+                    verified_items.append(to_verify[i])
         
-        # Sadece gerçekten ilgili haberler kalsın (Yağış, Resmi Gazete listeleri vb. elendi)
         similar_news_items = sorted(verified_items, key=lambda x: x.get("semantic_similarity_score", 0), reverse=True)
-        
-        # Skoru normale döndür (Görüntüleme için)
         for n in similar_news_items:
             if n["semantic_similarity_score"] > 1.0: n["semantic_similarity_score"] -= 0.50
-            
-        print(f"Layer 2.7: Final Verified List - {len(similar_news_items)} gerçek ilgili haber kaldı.")
 
-    # Katman 3-4-5 Analizleri
-    print("Layer 3: Cross-Source Verification - Kaynak çeşitliliği analiz ediliyor...")
-    unique_sources = set(item["source_id"] for item in similar_news_items)
-    source_count = len(unique_sources)
-    source_diversity_score = 1.0 if source_count >= 5 else 0.9 if source_count >= 3 else 0.7 if source_count >= 1 else 0.0
-    print(f"Layer 3: {source_count} farklı kaynak tespit edildi. Skor: {source_diversity_score}")
+    # Katman 5: Bilimsel Veri Analizi (Kaynak Otoritesi ve Zamansal Uyumluluk)
+    print("Layer 5: Scientific Data Analysis (Source Authority & Temporal Context)...")
+    from app.utils import get_source_credibility, calculate_temporal_relevance
     
-    print("Layer 4: Temporal Consistency Analysis - Tarih uyumu kontrol ediliyor...")
-    query_dates = extract_dates_from_text(request_text)
-    temporal_scores = [calculate_temporal_score(query_dates, item.get("published_at")) for item in similar_news_items] if query_dates else []
-    avg_temporal_score = sum(temporal_scores) / len(temporal_scores) if temporal_scores else 1.0
-    print(f"Layer 4: Zamansal Ortalama Skor: {avg_temporal_score:.2f}")
+    total_weighted_sim = 0.0
+    total_weights = 0.0
+    weighted_news_summary = []
     
-    print("Layer 5: LLM Analysis - Yapay zeka ile derinlemesine analiz başlatılıyor...")
-    try:
-        decomposed = await llm_service.decompose_claims_with_llm(request_text)
-        claim_verifications = await asyncio.gather(*[verify_single_claim(c, supabase_client) for c in decomposed])
-        if claim_verifications:
-            scores = [v.get("confidence_score", 0.0) for v in claim_verifications]
-            llm_claim_score = (sum(scores) / len(scores) * 0.7) + (min(scores) * 0.3)
-            print(f"Layer 5: {len(decomposed)} iddia analiz edildi. Ortalama Skor: {llm_claim_score:.2f}")
-        else:
-            llm_claim_score = 0.3
-    except:
-        llm_claim_score = 0.3
+    for item in similar_news_items:
+        # 1. Kaynak Otoritesi (SRI)
+        cred_weight = get_source_credibility(item.get("source_id", "unknown"))
+        # 2. Zamansal Uyumluluk (Temporal Context Matching)
+        temp_relevance = calculate_temporal_relevance(item.get("published_at"), request_text)
+        
+        # Birleşik Ağırlık
+        item_weight = cred_weight * temp_relevance
+        sim = item.get("semantic_similarity_score", 0.0)
+        
+        total_weighted_sim += sim * item_weight
+        total_weights += item_weight
+        
+        # LLM'e göndermek için veriyi zenginleştir
+        weighted_news_summary.append({
+            **item,
+            "authority_tier": "Yüksek" if cred_weight > 1.0 else "Normal" if cred_weight >= 0.9 else "Düşük",
+            "temporal_relevance": temp_relevance
+        })
+
+    avg_weighted_similarity = total_weighted_sim / total_weights if total_weights > 0 else 0.0
+    source_diversity_score = 1.0 if len(set(i.get("source_id") for i in similar_news_items)) >= 3 else 0.7 if similar_news_items else 0.0
+
+    # Katman 6: Yapay Zeka ile Alt İddia Doğrulama
+    print("Layer 6: AI-Based Claim Verification...")
+    decomposed = await llm_service.decompose_claims_with_llm(request_text)
+    if not decomposed or (len(decomposed) == 1 and decomposed[0] == request_text):
+        llm_claim_score = avg_weighted_similarity
         claim_verifications = []
+    else:
+        claim_verifications = await asyncio.gather(*[verify_single_claim(c, supabase_client) for c in decomposed])
+        scores = [v.get("confidence_score", 0.0) for v in claim_verifications] if claim_verifications else [0.3]
+        llm_claim_score = (sum(scores) / len(scores) * 0.7) + (min(scores) * 0.3)
 
-    # Katman 6: Verdict & XAI
-    print("Layer 6: Final Decision & XAI Generation - Genel güven skoru hesaplanıyor...")
-    verdict = await llm_service.determine_verdict_with_llm(request_text, similar_news_items, intent)
-    max_sim = max([n["semantic_similarity_score"] for n in similar_news_items]) if similar_news_items else 0.0
-    confidence_score = min(100.0, (max_sim * 0.5 + source_diversity_score * 0.2 + llm_claim_score * 0.3) * 100)
-    
-    print("Layer 6: XAI açıklaması üretiliyor...")
-    # Sadece LLM onaylı haberleri XAI'ya gönder
-    xai_explanation = await llm_service.generate_xai_explanation_with_llm(
-        claim_verifications, float(confidence_score), similar_news_items, intent, verdict, request_text, current_date
+    # Katman 7: Nihai Karar ve XAI Üretimi (Ağırlıklı Haberlerle)
+    print("Layer 7: Scientific Decision & XAI Generation...")
+    unified_result = await llm_service.generate_unified_analysis_with_llm(
+        weighted_news_summary, intent, request_text, current_date
     )
-    print(f"Bitti, Genel Güven Skoru: {confidence_score:.2f}/100, Hüküm: {verdict}")
-
+    verdict = unified_result.get("verdict", "KANIT YETERSİZ")
+    xai_explanation = unified_result.get("explanation", "Analiz yapılamadı.")
+    llm_truth_score = unified_result.get("truth_score", 0.5)
+    
+    # Bilimsel Güven Skoru Hesaplama (Evidence Fusion)
+    # Formül: AI Doğruluk (%60) + Ağırlıklı Benzerlik (%30) + Kaynak Çeşitliliği (%10)
+    confidence_score = (llm_truth_score * 0.6 + avg_weighted_similarity * 0.3 + source_diversity_score * 0.1) * 100
+    
+    # Skor Çapalama (Anchoring): Sadece matematiksel kesinlikleri uca çek
+    if llm_truth_score <= 0.01:
+        confidence_score = 0.0
+    elif llm_truth_score >= 0.99:
+        confidence_score = 100.0
+    elif llm_truth_score <= 0.10:
+        confidence_score = min(confidence_score, 15.0)
+        
+    avg_temporal_score = sum(i.get("temporal_relevance", 1.0) for i in weighted_news_summary) / len(weighted_news_summary) if weighted_news_summary else 1.0
     metrics = calculate_verification_metrics(similar_news_items, source_diversity_score, avg_temporal_score, llm_claim_score)
     metrics["processing_time_ms"] = int((time.time() - start_time) * 1000)
 
@@ -216,5 +232,6 @@ async def process_verification(request_text: str, supabase_client):
         "query_embedding": query_embedding,
         "source_diversity_score": source_diversity_score,
         "temporal_penalty_score": 1.0 - avg_temporal_score,
-        "llm_claim_analysis_score": llm_claim_score
+        "llm_claim_analysis_score": llm_claim_score,
+        "llm_truth_score": llm_truth_score
     }

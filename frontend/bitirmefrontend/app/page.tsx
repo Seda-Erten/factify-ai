@@ -411,7 +411,7 @@ export default function Home() {
 
                         <h1 className="hero-title">
                             <span className="title-line">Haberlerin</span>
-                            <span className="title-line gradient-text">Gerçekliğini</span>
+                            <span className="title-line">Gerçekliğini</span>
                             <span className="title-line">Keşfedin</span>
                         </h1>
 
@@ -539,24 +539,39 @@ export default function Home() {
                         <div className="analysis-result-dashboard">
                             <div className="result-main-card">
                                 <div className="result-header">
-                                    {/* Güven Skoru Grafiği: %0-100 arası dairesel gösterim */}
-                                    {analysisResult.intent !== 'chat' && (
-                                        <div className="confidence-meter">
-                                            <svg viewBox="0 0 36 36" className="circular-chart">
-                                                <path className="circle-bg"
-                                                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                                                />
-                                                <path className="circle"
-                                                    strokeDasharray={`${analysisResult.confidence_score}, 100`}
-                                                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                                                />
-                                                <text x="18" y="20.35" className="percentage">{Math.round(analysisResult.confidence_score)}%</text>
-                                            </svg>
-                                            <span className="meter-label">Güven Skoru</span>
-                                        </div>
-                                    )}
+                                    {/* Sonuç Gösterge Paneli */}
+                                    {(analysisResult.intent === 'question' || analysisResult.intent === 'claim' || !analysisResult.intent) ? (
+                                        <>
+                                            <div className="verdict-container">
+                                                <span className="verdict-label">Analiz Sonucu</span>
+                                                <div className={`verdict-badge ${analysisResult.verdict?.toUpperCase().includes('EVET') || analysisResult.verdict?.toUpperCase().includes('DOĞRULANDI') ? 'evet' :
+                                                    analysisResult.verdict?.toUpperCase().includes('HAYIR') || analysisResult.verdict?.toUpperCase().includes('YALANLANDI') ? 'hayir' :
+                                                        analysisResult.verdict?.toUpperCase().includes('TARTIŞMALI') || analysisResult.verdict?.toUpperCase().includes('KARMAŞIK') ? 'tartismali' : 'belirsiz'
+                                                    }`}>
+                                                    {analysisResult.verdict}
+                                                </div>
+                                            </div>
+
+                                            {(analysisResult.intent === 'claim' || !analysisResult.intent) && (
+                                                <div className="confidence-meter">
+                                                    <svg viewBox="0 0 36 36" className="circular-chart">
+                                                        <path className="circle-bg"
+                                                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                                        />
+                                                        <path className="circle"
+                                                            strokeDasharray={`${analysisResult.confidence_score}, 100`}
+                                                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                                        />
+                                                        <text x="18" y="20.35" className="percentage">{Math.round(analysisResult.confidence_score)}%</text>
+                                                    </svg>
+                                                    <span className="meter-label">Güven Skoru</span>
+                                                </div>
+                                            )}
+                                        </>
+                                    ) : null}
+
                                     <div className="result-summary">
-                                        <h3>{analysisResult.intent === 'chat' ? 'Asistan' : 'Analiz Özeti'}</h3>
+                                        <h3>{analysisResult.intent === 'chat' ? 'Asistan' : analysisResult.intent === 'question' ? 'Cevap' : 'Analiz Özeti'}</h3>
                                         {/* XAI: Yapay zekanın insansı açıklaması */}
                                         <p>{analysisResult.xai_explanation}</p>
                                     </div>
@@ -564,6 +579,13 @@ export default function Home() {
 
                                 {/* Skor Metrikleri: Backend'den gelen teknik detaylar */}
                                 <div className="metrics-grid">
+                                    <div className="metric-item">
+                                        <span className="metric-label">Yapay Zeka Doğruluk Payı</span>
+                                        <div className="metric-value-bar">
+                                            <div className="value-fill success" style={{ width: `${analysisResult.llm_truth_score * 100}%` }}></div>
+                                        </div>
+                                        <span className="metric-subtext">Derin Muhakeme Analizi</span>
+                                    </div>
                                     <div className="metric-item">
                                         <span className="metric-label">Kaynak Çeşitliliği</span>
                                         <div className="metric-value-bar">

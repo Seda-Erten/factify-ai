@@ -39,30 +39,79 @@ def extract_dates_from_text(text: str) -> list:
     
     return dates
 
-def calculate_temporal_score(query_dates: list, news_date_str: str) -> float:
-    """Zamansal skoru hesaplar"""
-    if not query_dates or not news_date_str:
-        return 1.0
+def calculate_temporal_relevance(news_date_str: str, query_text: str) -> float:
+    """
+    Haberin tarihlerini sorgu bağlamıyla bilimsel olarak eşleştirir.
+    - Belirli bir yıl sorgulanıyorsa o yıla ait haberleri ödüllendirir.
+    - Güncel bir konuysa (asgari ücret, fiyat vb.) yeniliği ödüllendirir.
+    - Sabit konularda zamansal kaybı minimize eder.
+    """
+    if not news_date_str:
+        return 0.5
         
     try:
+        # Haberin tarihini parse et
         if news_date_str.endswith('Z'):
             news_date = datetime.fromisoformat(news_date_str[:-1])
         else:
             news_date = datetime.fromisoformat(news_date_str.replace('Z', '+00:00'))
         
-        min_diff = min([abs((news_date.date() - q_date.date()).days) for q_date in query_dates])
+        current_year = datetime.now().year
+        news_year = news_date.year
         
-        if min_diff <= 1: return 1.0
-        elif min_diff <= 3: return 0.9
-        elif min_diff <= 7: return 0.8
-        elif min_diff <= 14: return 0.7
-        elif min_diff <= 30: return 0.6
-        elif min_diff <= 90: return 0.4
-        elif min_diff <= 180: return 0.2
-        else: return 0.1
-            
-    except ValueError:
+        # 1. Sorgu içinde belirli bir yıl var mı kontrol et (Örn: "2022 yılında...")
+        query_years = re.findall(r'\b(20\d{2})\b', query_text)
+        if query_years:
+            target_year = int(query_years[0])
+            # Eğer haber hedef yıldaysa tam puan
+            if news_year == target_year:
+                return 1.0
+            # Eğer haber hedef yıldan uzaksa puan düşür
+            diff = abs(news_year - target_year)
+            return max(0.1, 1.0 - (diff * 0.3))
+
+        # 2. Değişken/Güncel konu tespiti (Volatile topics)
+        volatile_keywords = ["fiyat", "asgari", "maaş", "dolar", "euro", "kur", "enflasyon", "faiz", "borsa", "güncel", "son durum"]
+        is_volatile = any(k in query_text.lower() for k in volatile_keywords)
+        
+        days_diff = (datetime.now().date() - news_date.date()).days
+        
+        if is_volatile:
+            # Güncel konularda sert düşüş (Recency decay)
+            if days_diff <= 30: return 1.0
+            elif days_diff <= 90: return 0.8
+            elif days_diff <= 180: return 0.5
+            elif days_diff <= 365: return 0.3
+            else: return 0.1
+        else:
+            # Sabit konularda yumuşak düşüş
+            if days_diff <= 365: return 1.0
+            elif days_diff <= 365 * 2: return 0.9
+            elif days_diff <= 365 * 5: return 0.8
+            else: return 0.7 # 5 yıldan eski ama hala otorite olabilir
+
+    except Exception as e:
+        print(f"Temporal Relevance Error: {e}")
         return 0.5
+
+def get_source_credibility(source_name: str) -> float:
+    """
+    Kaynağın otoritesine göre çarpan döner (0.7 - 1.2).
+    """
+    source_name = str(source_name).lower()
+    
+    # Tier 1: Resmi Otorite ve Global Ajanslar
+    tier1 = ["aa", "anadolu ajansı", "reuters", "ap", "afp", "resmi gazete", "gov.tr", "edu.tr", "who", "nasa", "un", "birleşmiş milletler"]
+    # Tier 2: Güvenilir Ana Akım Medya
+    tier2 = ["bbc", "dw", "euronews", "ntv", "haberturk", "hurriyet", "milliyet", "sozcu", "cumhuriyet", "halktv", "trthaber"]
+    # Tier 3: Teknoloji/Ekonomi Odaklı Prestijli Siteler
+    tier3 = ["bigpara", "bloomberg", "webrazzi", "donanimhaber", "chip", "evrensel"]
+
+    if any(t in source_name for t in tier1): return 1.2
+    if any(t in source_name for t in tier2): return 1.0
+    if any(t in source_name for t in tier3): return 0.9
+    
+    return 0.7 # Yerel veya bilinmeyen kaynaklar
 
 def calculate_verification_metrics(similar_news_items: list, source_diversity_score: float, 
                                 temporal_score: float, llm_score: float) -> dict:

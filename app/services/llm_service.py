@@ -1,10 +1,30 @@
 import json
 from openai import AsyncOpenAI
 import os
+from dotenv import load_dotenv
 
-LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://localhost:1234/v1")
-LLM_API_KEY = os.getenv("LLM_API_KEY", "lm-studio")
-LLM_MODEL_NAME = os.getenv("LLM_MODEL_NAME", "qwen/qwen3-4b-2507")
+# .env.local dosyasını yükle (Frontend ile ortak kullanım için)
+load_dotenv(".env.local")
+load_dotenv()
+
+# DeepInfra Yapılandırması
+DEEPINFRA_KEY = os.getenv("DEEPINFRA_API_KEY")
+
+if DEEPINFRA_KEY:
+    # Eğer DeepInfra key varsa, varsayılanları DeepInfra'ya çek
+    LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.deepinfra.com/v1/openai")
+    LLM_API_KEY = DEEPINFRA_KEY
+    LLM_MODEL_NAME = os.getenv("LLM_MODEL_NAME", "deepseek-ai/DeepSeek-V3")
+    # Eğer .env içinde hala eski localhost varsa onu ez
+    if "localhost" in LLM_BASE_URL or "127.0.0.1" in LLM_BASE_URL:
+        LLM_BASE_URL = "https://api.deepinfra.com/v1/openai"
+    if "qwen" in LLM_MODEL_NAME.lower() or "gemma" in LLM_MODEL_NAME.lower():
+        LLM_MODEL_NAME = "deepseek-ai/DeepSeek-V3"
+else:
+    # LM Studio veya diğer varsayılanlar
+    LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://localhost:1234/v1")
+    LLM_API_KEY = os.getenv("LLM_API_KEY", "lm-studio")
+    LLM_MODEL_NAME = os.getenv("LLM_MODEL_NAME", "qwen/qwen3-4b-2507")
 
 llm_client = AsyncOpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY)
 
@@ -70,50 +90,6 @@ Sadece arama terimini yaz, başka hiçbir şey yazma:"""
         print(f"Sorgu iyileştirme hatası: {e}")
         return text
 
-async def determine_verdict_with_llm(user_input: str, similar_news: list, intent: str) -> str:
-    """
-    Haber içeriklerine bakarak nihai hükmü (EVET, HAYIR, TARTIŞMALI, BELİRSİZ) belirler.
-    """
-    if not similar_news:
-        return "BELİRSİZ"
-    if intent == "chat":
-        return "SOHBET"
-    if intent == "question":
-        return "CEVAPLANDI"
-
-    try:
-        context = ""
-        for i, n in enumerate(similar_news[:5]):
-            context += f"Kaynak {i+1}: {n['title']} - {n['content'][:300]}\n"
-            
-        prompt = f"""Görevin: Kullanıcının iddiası ile haber kaynaklarını karşılaştırıp 4 hükümden birini seçmek.
-
-İddia: "{user_input}"
-
-Haber Kaynakları:
-{context}
-
-Hükümler:
-- 'EVET': Haberler iddiayı net bir şekilde doğruluyor.
-- 'HAYIR': Haberler iddiayı net bir şekilde yalanlıyor veya aksini söylüyor.
-- 'TARTIŞMALI': Bazı kaynaklar onaylıyor, bazıları yalanlıyor veya konu hala net değil.
-- 'BELİRSİZ': Kaynaklar iddia ile ilgili yeterli bilgi içermiyor veya iddiayı ne doğruluyor ne yalanlıyor.
-
-Sadece hükmü yaz (EVET, HAYIR, TARTIŞMALI, BELİRSİZ):"""
-
-        completion = await llm_client.chat.completions.create(
-            model=LLM_MODEL_NAME,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.0,
-            max_tokens=10
-        )
-        verdict = completion.choices[0].message.content.strip().upper()
-        for v in ["EVET", "HAYIR", "TARTIŞMALI", "BELİRSİZ"]:
-            if v in verdict: return v
-        return "BELİRSİZ"
-    except Exception as e:
-        print(f"Verdict Determination Error: {e}")
-        return "BELİRSİZ"
 
 async def generate_xai_explanation_with_llm(
     claim_verifications: list, 
@@ -147,7 +123,7 @@ SİSTEM BİLGİSİ:
 - BUGÜNÜN TARİHİ: {current_date}
 - Kullanıcının Orijinal Sorusu/İddiası: "{user_query}"
 - Kullanıcı {intent_desc}.
-- Tespit Edilen Hüküm: {verdict}
+- Tespit Edilen Hüküm: {verdict} (DOĞRULANDI, YALANLANDI, KARMAŞIK veya KANIT YETERSİZ)
 - Güven Seviyesi: {confidence_score:.1f}/100
 
 HABER KAYNAKLARI (YEREL VE CANLI VERİLER):
@@ -205,20 +181,141 @@ Sadece "EVET" veya "HAYIR" yaz."""
     except:
         return True 
 
+async def batch_verify_relevance_with_llm(user_query: str, news_items: list) -> list:
+    """
+    Birden fazla haberin ilgisini tek bir LLM çağrısında kontrol eder.
+    news_items içindeki her haber için [True, False, True...] şeklinde bir liste döner.
+    """
+    if not news_items: return []
+    try:
+        items_text = ""
+        for i, it in enumerate(news_items):
+            items_text += f"ID:{i} | Başlık: {it['title']} | Özet: {it['content'][:150]}\n"
+            
+        prompt = f"""Kullanıcı şunu sordu: "{user_query}"
+Aşağıdaki {len(news_items)} haberi analiz et ve hangilerinin bu konuyla DOĞRUDAN ilgili olduğunu belirle.
+
+KURALLAR:
+1. ŞİRKET/MARKA UYUMU (KRİTİK): Eğer sorgu "Apple" hakkındaysa ve haber "Honda", "Tesla" veya "Togg" hakkındaysa (aynı sektör olsa bile) ILGISIZ (False) kabul et.
+2. Sadece aynı komisyon, rapor, spesifik olay veya doğrudan adı geçen kişiden bahsedenleri ilgili kabul et.
+3. Genel makaleler, benzer sektördeki farklı şirket haberlerini ele.
+
+Yanıtını SADECE şu formatta JSON olarak ver:
+{{"relevant_ids": [0, 2, 4]}}
+
+Haberler:
+{items_text}"""
+
+        completion = await llm_client.chat.completions.create(
+            model=LLM_MODEL_NAME,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.0,
+            max_tokens=100
+        )
+        
+        content = completion.choices[0].message.content.strip()
+        # Markdown bloklarını temizle
+        if "```json" in content: content = content.split("```json")[-1].split("```")[0].strip()
+        elif "```" in content: content = content.split("```")[-1].split("```")[0].strip()
+        
+        result = json.loads(content)
+        relevant_ids = result.get("relevant_ids", [])
+        return [True if i in relevant_ids else False for i in range(len(news_items))]
+    except Exception as e:
+        print(f"Batch Relevance Error: {e}")
+        return [True] * len(news_items)
+
+async def generate_unified_analysis_with_llm(
+    similar_news_items: list,
+    intent: str,
+    user_query: str,
+    current_date: str
+) -> dict:
+    """
+    Verdict ve XAI üretimini TEK BİR çağrıda birleştirir.
+    Hız için en kritik fonksiyondur.
+    """
+    try:
+        sources_summary = []
+        for n in similar_news_items[:8]:
+            sources_summary.append({
+                "baslik": n.get('title', ''),
+                "ozet": n.get('content', '')[:300],
+                "kaynak": n.get('source_id', 'Bilinmiyor'),
+                "tarih": n.get('published_at', 'Bilinmiyor')
+            })
+
+        prompt = f"""Görevin: Bir haber uzmanı olarak aşağıdaki verileri analiz et, bir HÜKÜM ver ve doğal bir AÇIKLAMA yaz.
+
+BUGÜNÜN TARİHİ: {current_date}
+KULLANICI SORUSU: "{user_query}"
+NİYET: {intent}
+
+HABERLER:
+{json.dumps(sources_summary, ensure_ascii=False)}
+
+TALİMATLAR:
+1. Hüküm Şunlardan Biri Olmalı: DOĞRULANDI, YALANLANDI, KARMAŞIK, KANIT YETERSİZ.
+   - Sorgu bir bilgi sorusu olsa bile, eğer veriyle uyuşuyorsa "DOĞRULANDI" hükmünü ver.
+   - BİLGİ HİYERARŞİSİ (ZORUNLU): Ülke başkentleri, coğrafi konumlar ve temel bilimsel gerçekler gibi "Evrensel Gerçekler" (benchmarks) tartışmaya kapalıdır.
+   - ÇELİŞKİ ANALİZİ: Eğer sağlanan haberlerde "Doğru Bilgi" (Örn: Ankara başkenttir) geçiyorsa, bununla çelişen kullanıcı iddiası (Örn: İzmir başkent oldu) doğrudan HAYIR hükmünü alır. "İzmir'i başkent yapma hedefi" gibi haberler "siyasi bir söylemdir", resmi durumu değiştirmez.
+   - METAFOR/HEDEF AYRIMI: "Geleceğin başkenti", "Kültür başkenti" gibi ifadeleri resmi siyasi başkentlik ile karıştırma.
+2. Doğruluk Payı (truth_score): 0.0 ile 1.0 arasında bir değer ver. 
+   - İddia kesinlikle YANLIŞ veya verilerle çelişiyorsa: 0.0 - 0.05
+3. Açıklama Kuralları: 
+   - Bir uzman gibi öğretici ve ikna edici ol. 
+   - "Sorgu bir iddiadır/sorudur" gibi meta-açıklamalar yapma, doğrudan analize gir.
+   - KANIT HİYERARŞİSİ: Haberin kaynağının otoritesine (authority_tier) ve zamansal uyumuna (temporal_relevance) göre kanıtları ağırlandır. 
+   - Eğer yüksek otoriteye sahip bir kaynak (Tier 1) iddiayı destekliyor veya yalanlıyorsa, bunu mutlaka vurgula.
+   - Neden bu hükme vardığını teknik ve mantıksal verilerle açıkla.
+   - Haberlerin kaynağını ve tarihini mutlaka belirt.
+
+Yanıtı SADECE şu JSON formatında ver:
+{{
+    "verdict": "HÜKÜM",
+    "truth_score": 0.0,
+    "explanation": "Detaylı ve mantıklı açıklama..."
+}}"""
+
+        completion = await llm_client.chat.completions.create(
+            model=LLM_MODEL_NAME,
+            messages=[
+                {"role": "system", "content": "Sen dünyanın en prestijli haber doğrulama uzmanısın. Mantık hatalarına düşmezsin ve evrensel gerçekleri temel alırsın."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.0,
+            max_tokens=800
+        )
+        
+        content = completion.choices[0].message.content.strip()
+        if "```json" in content: content = content.split("```json")[-1].split("```")[0].strip()
+        elif "```" in content: content = content.split("```")[-1].split("```")[0].strip()
+        
+        return json.loads(content)
+    except Exception as e:
+        print(f"Unified Analysis Error: {e}")
+        return {"verdict": "BELİRSİZ", "explanation": "Analiz sırasında bir hata oluştu."}
+
 async def decompose_claims_with_llm(text: str) -> list:
     """
     Uzun bir paragrafı içindeki bağımsız iddialara ayırır.
     """
+    # Basitlik ve hız için: Eğer metin kısaysa parçalama yapma
+    if len(text.split()) < 12:
+        return [text]
+        
     try:
-        prompt = f"""Aşağıdaki metni anlamlı ve doğrulanabilir iddialara ayır.
+        prompt = f"""Aşağıdaki metni anlamlı, atomik ve doğrulanabilir iddialara ayır.
+Her iddia mutlaka asıl özneleri (şirket adı, kişi adı, marka) içermelidir.
+
 Metin: {text}
 
 Yanıtı aşağıdaki JSON formatında ver:
 {{
-    "claims": ["iddia 1", "iddia 2"]
+    "claims": ["Spesifik iddia 1 (Örn: Apple otomobil projesini iptal etti)", "Spesifik iddia 2"]
 }}
 
-Sadece JSON formatında yanıt ver. Maksimum 3-4 iddia üret:"""
+Sadece JSON formatında yanıt ver. Maksimum 3 iddia üret:"""
         
         completion = await llm_client.chat.completions.create(
             model=LLM_MODEL_NAME,
@@ -227,12 +324,15 @@ Sadece JSON formatında yanıt ver. Maksimum 3-4 iddia üret:"""
                 {"role": "user", "content": prompt}
             ],
             temperature=0.3,
-            max_tokens=500
+            max_tokens=300
         )
         
-        response_content = completion.choices[0].message.content
+        content = completion.choices[0].message.content.strip()
+        if "```json" in content: content = content.split("```json")[-1].split("```")[0].strip()
+        elif "```" in content: content = content.split("```")[-1].split("```")[0].strip()
+        
         try:
-            result = json.loads(response_content)
+            result = json.loads(content)
             return result.get("claims", [text])
         except:
             return [text]
