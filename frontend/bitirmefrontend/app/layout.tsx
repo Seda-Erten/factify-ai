@@ -1,22 +1,22 @@
 import type { Metadata } from 'next'
-import { Playfair_Display, Inter } from 'next/font/google'
+import { Plus_Jakarta_Sans, Inter } from 'next/font/google'
 import './globals.css'
 
-const playfair = Playfair_Display({
+const jakarta = Plus_Jakarta_Sans({
     subsets: ['latin'],
-    variable: '--font-serif',
+    variable: '--font-display',
     display: 'swap',
 })
 
 const inter = Inter({
     subsets: ['latin'],
-    variable: '--font-sans',
+    variable: '--font-body',
     display: 'swap',
 })
 
 export const metadata: Metadata = {
     title: 'FactCheck-AI | Yapay Zeka Destekli Haber Doğrulama',
-    description: '6 katmanlı yapay zeka analizi ile haberleri ve iddiaları doğrulayın. Semantik analiz, çapraz kaynak doğrulama ve şeffaf XAI açıklamaları.',
+    description: '6 katmanlı yapay zeka analizi ile haberleri ve iddiaları doğrulayın.',
 }
 
 export default function RootLayout({
@@ -25,7 +25,7 @@ export default function RootLayout({
     children: React.ReactNode
 }) {
     return (
-        <html lang="tr" className={`${playfair.variable} ${inter.variable}`}>
+        <html lang="tr" className={`${jakarta.variable} ${inter.variable}`}>
             <body>{children}</body>
         </html>
     )

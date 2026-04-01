@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            width: 320px;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #F8FAFC;
+            color: #0F172A;
+        }
+
+        .popup-header {
+            background: #4F46E5;
+            color: #fff;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .popup-header-icon {
+            font-size: 24px;
+        }
+
+        .popup-header h1 {
+            font-size: 16px;
+            font-weight: 800;
+        }
+
+        .popup-header p {
+            font-size: 11px;
+            opacity: 0.8;
+            margin-top: 2px;
+        }
+
+        .popup-body {
+            padding: 16px 20px;
+        }
+
+        .popup-status {
+            background: #EEF2FF;
+            border: 1px solid rgba(79, 70, 229, 0.15);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 14px;
+            font-size: 13px;
+            color: #475569;
+            line-height: 1.5;
+        }
+
+        .popup-status strong {
+            color: #4F46E5;
+        }
+
+        .popup-textarea {
+            width: 100%;
+            height: 80px;
+            padding: 10px 12px;
+            border: 2px solid #E2E8F0;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            color: #0F172A;
+            resize: none;
+            transition: border-color 0.2s;
+            margin-bottom: 12px;
+        }
+
+        .popup-textarea:focus {
+            outline: none;
+            border-color: #4F46E5;
+        }
+
+        .popup-textarea::placeholder {
+            color: #94A3B8;
+        }
+
+        .popup-btn {
+            width: 100%;
+            padding: 10px;
+            background: #4F46E5;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .popup-btn:hover {
+            background: #3730A3;
+        }
+
+        .popup-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .popup-btn-secondary {
+            width: 100%;
+            padding: 8px;
+            background: #EEF2FF;
+            color: #4F46E5;
+            border: 1px solid rgba(79, 70, 229, 0.15);
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 8px;
+        }
+
+        .popup-btn-secondary:hover {
+            background: #E0E7FF;
+        }
+
+        .popup-footer {
+            padding: 10px 20px;
+            border-top: 1px solid #E2E8F0;
+            text-align: center;
+            font-size: 11px;
+            color: #94A3B8;
+        }
+
+        .popup-footer a {
+            color: #4F46E5;
+            text-decoration: none;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="popup-header">
+        <span class="popup-header-icon">🛡️</span>
+        <div>
+            <h1>FactCheck-AI</h1>
+            <p>Haber Doğrulama Eklentisi</p>
+        </div>
+    </div>
+
+    <div class="popup-body">
+        <div class="popup-status" id="statusBox">
+            Bir metni seçin veya aşağıya yapıştırın. <strong>Analiz Et</strong> ile doğrulamaya başlayın.
+        </div>
+
+        <textarea
+            class="popup-textarea"
+            id="textInput"
+            placeholder="Doğrulamak istediğiniz haber veya iddiayı yazın..."
+        ></textarea>
+
+        <button class="popup-btn" id="analyzeBtn">
+            🛡️ Analiz Et
+        </button>
+
+        <button class="popup-btn-secondary" id="grabBtn">
+            📋 Sayfadaki İçeriği Al
+        </button>
+    </div>
+
+    <div class="popup-footer">
+        <a href="http://localhost:3000" target="_blank">FactCheck-AI</a>'yi ziyaret edin
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>

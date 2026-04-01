@@ -255,23 +255,24 @@ HABERLER:
 {json.dumps(sources_summary, ensure_ascii=False)}
 
 TALİMATLAR:
-1. Hüküm Şunlardan Biri Olmalı: DOĞRULANDI, YALANLANDI, KARMAŞIK, KANIT YETERSİZ.
+1. "Chain of Thought" (Zihinsel Süreç): Hüküm vermeden ÖNCE iddia edilen ile kaynaklardaki veriler arasında özne, eylem, YÖN (ileri/geri vb.), tarih ve sayı farklılıklarını adım adım analiz et. ("step_by_step_analysis" alanında bunu yap).
+2. TÜRKÇE ZAMAN KAVRAMLARI (ÖZEL KURAL):
+   - "İleri almak / Ertelenmek" = Tarihin daha geç bir güne atılmasıdır.
+   - "Öne almak / Geri almak / Erkene çekmek" = Tarihin daha erken bir güne alınmasıdır.
+   - Analizinde DİKKAT ET: Eğer haber "öne çekildi" diyorsa ve iddia "ileri alındı" diyorsa bu BÜYÜK BİR ZITLIKTIR ve asla desteklemez!
+3. Hüküm Şunlardan Biri Olmalı: DOĞRULANDI, YALANLANDI, KARMAŞIK, KANIT YETERSİZ.
    - Sorgu bir bilgi sorusu olsa bile, eğer veriyle uyuşuyorsa "DOĞRULANDI" hükmünü ver.
+   - ÇELİŞKİ ANALİZİ (KRİTİK): İddiadaki "zaman", "yön" (örn: ileri/geri alındı) veya "sayı" belirten detaylar haberlerdeki verilerle zıtsa, tamamen YALANLANDI hükmü verilmeli.
    - BİLGİ HİYERARŞİSİ (ZORUNLU): Ülke başkentleri, coğrafi konumlar ve temel bilimsel gerçekler gibi "Evrensel Gerçekler" (benchmarks) tartışmaya kapalıdır.
-   - ÇELİŞKİ ANALİZİ: Eğer sağlanan haberlerde "Doğru Bilgi" (Örn: Ankara başkenttir) geçiyorsa, bununla çelişen kullanıcı iddiası (Örn: İzmir başkent oldu) doğrudan HAYIR hükmünü alır. "İzmir'i başkent yapma hedefi" gibi haberler "siyasi bir söylemdir", resmi durumu değiştirmez.
-   - METAFOR/HEDEF AYRIMI: "Geleceğin başkenti", "Kültür başkenti" gibi ifadeleri resmi siyasi başkentlik ile karıştırma.
-2. Doğruluk Payı (truth_score): 0.0 ile 1.0 arasında bir değer ver. 
+4. Doğruluk Payı (truth_score): 0.0 ile 1.0 arasında bir değer ver. 
    - İddia kesinlikle YANLIŞ veya verilerle çelişiyorsa: 0.0 - 0.05
-3. Açıklama Kuralları: 
-   - Bir uzman gibi öğretici ve ikna edici ol. 
-   - "Sorgu bir iddiadır/sorudur" gibi meta-açıklamalar yapma, doğrudan analize gir.
-   - KANIT HİYERARŞİSİ: Haberin kaynağının otoritesine (authority_tier) ve zamansal uyumuna (temporal_relevance) göre kanıtları ağırlandır. 
-   - Eğer yüksek otoriteye sahip bir kaynak (Tier 1) iddiayı destekliyor veya yalanlıyorsa, bunu mutlaka vurgula.
-   - Neden bu hükme vardığını teknik ve mantıksal verilerle açıkla.
-   - Haberlerin kaynağını ve tarihini mutlaka belirt.
+4. Açıklama Kuralları: 
+   - Bir uzman gibi öğretici ve ikna edici ol, meta-açıklamalara girme.
+   - Çıktında kaynakların ve tarihlerin adını (örn: 'Milliyet gazetesine göre') mutlaka geçir.
 
-Yanıtı SADECE şu JSON formatında ver:
+Yanıtı SADECE şu JSON formatında ver (Önce analiz, SONRA Hüküm):
 {{
+    "step_by_step_analysis": "Önce iddia (örn: sınav ileri alındı) ile kaynağı (örn: sınav öne çekildi) kıyasla. Zıtlık varsa belirt.",
     "verdict": "HÜKÜM",
     "truth_score": 0.0,
     "explanation": "Detaylı ve mantıklı açıklama..."

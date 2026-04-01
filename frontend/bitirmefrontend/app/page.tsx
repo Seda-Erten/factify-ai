@@ -1,816 +1,427 @@
-/**
- * ANA SAYFA BİLEŞENİ (MAIN APPLICATION PAGE)
- * -----------------------------------------
- * Bu dosya, FactCheck AI uygulamasının tüm arayüzünü ve kullanıcı etkileşimlerini yönetir.
- * Temel özellikler:
- * - Three.js tabanlı 3D arka plan ve parçacık sistemleri.
- * - Framer Motion ve Vanilla CSS animasyonları (Spotlight, Parallax, Reveal).
- * - Backend API (verifyClaim) entegrasyonu ve sonuçların dashboard üzerinde gösterimi.
- * - Haber kategorizasyonu ve güven skoru metriklerinin görselleştirilmesi.
- */
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import Script from 'next/script'
-import { verifyClaim } from './api-client'
+import { useEffect, useState, useCallback } from 'react'
+import Link from 'next/link'
 
-export default function Home() {
-    const canvasRef = useRef<HTMLCanvasElement>(null)
-    const spotlightRef = useRef<HTMLDivElement>(null)
-
-    // DURUM YÖNETİMİ (STATE MANAGEMENT)
-    const [analysisText, setAnalysisText] = useState('') // Kullanıcının kutuya yazdığı metin
-    const [isAnalyzing, setIsAnalyzing] = useState(false) // Analiz devam ediyor mu? (Loading spinner için)
-    const [analysisResult, setAnalysisResult] = useState<any>(null) // Backend'den gelen analiz raporu
-    const [analysisError, setAnalysisError] = useState<string | null>(null) // Olası hata mesajları
-
-    /**
-     * "Analiz Et" butonuna tıklandığında çalışan ana fonksiyon.
-     * Backend'deki /verify endpoint'ine gider.
-     */
-    const handleAnalyze = async () => {
-        if (!analysisText.trim()) return
-
-        setIsAnalyzing(true)
-        setAnalysisError(null)
-        setAnalysisResult(null)
-
-        try {
-            // api-client.ts içindeki fonksiyonu çağırıyoruz
-            const data = await verifyClaim(analysisText)
-            setAnalysisResult(data) // Sonuçları ekrana basması için state'e kaydediyoruz
-        } catch (err: any) {
-            setAnalysisError(err.message || 'Bir hata oluştu. Lütfen tekrar deneyin.')
-        } finally {
-            setIsAnalyzing(false)
+/* ─── Animated Counter ─── */
+function useCounter(target: number, duration = 2000, start = false) {
+    const [count, setCount] = useState(0)
+    useEffect(() => {
+        if (!start) return
+        let startTime: number
+        const step = (ts: number) => {
+            if (!startTime) startTime = ts
+            const p = Math.min((ts - startTime) / duration, 1)
+            setCount(Math.floor(p * target))
+            if (p < 1) requestAnimationFrame(step)
         }
-    }
+        requestAnimationFrame(step)
+    }, [target, duration, start])
+    return count
+}
+
+/* ─── Live Terminal Feed ─── */
+function LiveTerminal() {
+    const defaultLines = [
+        { time: '10:42:05', type: 'SCAN', text: 'Taranıyor: HaberTürk - "Kripto varlık yasası Meclis\'ten geçti"' },
+        { time: '10:42:08', type: 'MATCH', text: 'Kaynak Eşleştirme: 8 farklı yerel kaynakla karşılaştırıldı' },
+        { time: '10:42:15', type: 'VERDICT_T', text: '✅ DOĞRULANDI - Güvenilirlik: %98 - Oylama tamamlandı.', pulse: true },
+        { time: '10:45:10', type: 'SCAN', text: 'Taranıyor: Twitter (X) - "İstanbul Barajları %20\'nin altına düştü"' },
+    ]
+    const [lines, setLines] = useState(defaultLines)
 
     useEffect(() => {
-        // SAYFA YÜKLENİYOR EKRANI (Page Loader)
-        const loader = document.getElementById('pageLoader')
-        if (loader) {
-            setTimeout(() => loader.classList.add('hidden'), 1500)
-        }
-
-        // HEADER KAYDIRMA EFEKTİ (Scrolled Effect)
-        const header = document.getElementById('header')
-        const handleScroll = () => {
-            if (header) {
-                if (window.scrollY > 50) header.classList.add('scrolled')
-                else header.classList.remove('scrolled')
-            }
-        }
-        window.addEventListener('scroll', handleScroll)
-
-        // 3D ARKA PLAN (Three.js) BAŞLATMA
-        initThreeJS()
-
-        // FARE TAKİP EDEN IŞIK (Spotlight Effect)
-        // Neden?: Kullanıcıya modern ve interaktif bir teknoloji hissi vermek için.
-        const spotlight = document.createElement('div')
-        spotlight.className = 'spotlight'
-        document.body.appendChild(spotlight)
-
-        let spotlightX = 0, spotlightY = 0
-        let currentX = 0, currentY = 0
-
-        const handleMouseMove = (e: MouseEvent) => {
-            spotlightX = e.clientX
-            spotlightY = e.clientY
-
-            // Parallax on glow orbs
-            const mouseX = e.clientX / window.innerWidth
-            const mouseY = e.clientY / window.innerHeight
-
-            document.querySelectorAll('.glow-orb').forEach((orb, i) => {
-                const speed = (i + 1) * 20
-                const x = (mouseX - 0.5) * speed
-                const y = (mouseY - 0.5) * speed
-                    ; (orb as HTMLElement).style.transform = `translate(${x}px, ${y}px)`
+        const events = [
+            { t: 3000, line: { time: '10:45:13', type: 'MATCH', text: 'Kaynak Eşleştirme: Resmi İSKİ verileri sorgulanıyor...' } },
+            { t: 6000, line: { time: '10:45:19', type: 'VERDICT_F', text: '❌ YALANLANDI - Güvenilirlik: %14 - İSKİ verileri %45 gösteriyor.', pulse: true } },
+            { t: 10000, line: { time: '10:48:02', type: 'SCAN', text: 'Taranıyor: Telegram Grubu - "Borsa İstanbul işlemleri durduruldu"' } },
+            { t: 13000, line: { time: '10:48:05', type: 'MATCH', text: 'Sistem Uyarısı: Resmi kaynaklarda eşleşme bulunumadı.' } },
+            { t: 17000, line: { time: '10:48:12', type: 'VERDICT_F', text: '❌ YALANLANDI - Manipülatif içerik tespit edildi.', pulse: true } }
+        ]
+        
+        const timers = events.map(ev => setTimeout(() => {
+            setLines(prev => {
+                const updated = [...prev, ev.line]
+                if (updated.length > 6) updated.shift()
+                return updated
             })
+        }, ev.t))
 
-            document.querySelectorAll('.geo-shape').forEach((shape, i) => {
-                const speed = (i + 1) * 10
-                const x = (mouseX - 0.5) * speed
-                const y = (mouseY - 0.5) * speed
-                    ; (shape as HTMLElement).style.transform = `translate(${x}px, ${y}px)`
-            })
-
-            document.querySelectorAll('.morphing-blob').forEach((blob, i) => {
-                const speed = (i + 1) * 30
-                const x = (mouseX - 0.5) * speed
-                const y = (mouseY - 0.5) * speed
-                    ; (blob as HTMLElement).style.transform = `translate(${x}px, ${y}px)`
-            })
-        }
-
-        document.addEventListener('mousemove', handleMouseMove)
-
-        function animateSpotlight() {
-            currentX += (spotlightX - currentX) * 0.08
-            currentY += (spotlightY - currentY) * 0.08
-            spotlight.style.left = currentX + 'px'
-            spotlight.style.top = currentY + 'px'
-            requestAnimationFrame(animateSpotlight)
-        }
-        animateSpotlight()
-
-        // Featured card tilt effect
-        const featuredCard = document.querySelector('.featured-card') as HTMLElement
-        if (featuredCard) {
-            featuredCard.addEventListener('mousemove', (e: MouseEvent) => {
-                const rect = featuredCard.getBoundingClientRect()
-                const x = e.clientX - rect.left
-                const y = e.clientY - rect.top
-                const centerX = rect.width / 2
-                const centerY = rect.height / 2
-                const rotateX = (y - centerY) / 25
-                const rotateY = (centerX - x) / 25
-                featuredCard.style.transform = `translateY(-12px) perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`
-            })
-
-            featuredCard.addEventListener('mouseleave', () => {
-                featuredCard.style.transform = 'translateY(0) perspective(1000px) rotateX(0) rotateY(0)'
-            })
-        }
-
-        // Magnetic button effect
-        document.querySelectorAll('.btn-hero-primary').forEach(btn => {
-            btn.addEventListener('mousemove', (e: Event) => {
-                const mouseEvent = e as MouseEvent
-                const rect = (btn as HTMLElement).getBoundingClientRect()
-                const x = mouseEvent.clientX - rect.left - rect.width / 2
-                const y = mouseEvent.clientY - rect.top - rect.height / 2
-                    ; (btn as HTMLElement).style.transform = `translateY(-3px) scale(1.02) translate(${x * 0.1}px, ${y * 0.1}px)`
-            })
-
-            btn.addEventListener('mouseleave', () => {
-                ; (btn as HTMLElement).style.transform = ''
-            })
-        })
-
-        // Animate score counter
-        const scoreSpan = document.querySelector('.score-circle span')
-        if (scoreSpan) {
-            let current = 0
-            const target = 85
-            const increment = target / 60
-            const animate = () => {
-                current += increment
-                if (current < target) {
-                    scoreSpan.textContent = Math.floor(current).toString()
-                    requestAnimationFrame(animate)
-                } else {
-                    scoreSpan.textContent = target.toString()
-                }
-            }
-            setTimeout(animate, 1500)
-        }
-
-        // Aurora fade on scroll
-        const handleAuroraScroll = () => {
-            const scrolled = window.scrollY
-            const auroraContainer = document.querySelector('.aurora-container') as HTMLElement
-            if (auroraContainer) {
-                const opacity = Math.max(0.3, 1 - scrolled / 1000)
-                auroraContainer.style.opacity = opacity.toString()
-            }
-        }
-        window.addEventListener('scroll', handleAuroraScroll)
-
-        // EKran Aşağı Kaydırıldığında Animasyonları Tetikle (Reveal on Scroll)
-        const handleScrollAnimations = () => {
-            const backToTop = document.getElementById('backToTop')
-            if (backToTop) {
-                if (window.scrollY > 500) backToTop.classList.add('visible')
-                else backToTop.classList.remove('visible')
-            }
-
-            document.querySelectorAll('.reveal-on-scroll').forEach(reveal => {
-                const elementTop = reveal.getBoundingClientRect().top
-                if (elementTop < window.innerHeight - 150) {
-                    reveal.classList.add('revealed')
-                }
-            })
-        }
-        window.addEventListener('scroll', handleScrollAnimations)
-
-        // Temizlik: Sayfadan çıkıldığında dinleyicileri kaldırıyoruz (Bellek sızıntısı önleme)
-        return () => {
-            window.removeEventListener('scroll', handleScroll)
-            window.removeEventListener('scroll', handleScrollAnimations)
-            document.removeEventListener('mousemove', handleMouseMove)
-            spotlight.remove()
-        }
+        return () => timers.forEach(clearTimeout)
     }, [])
 
-    const initThreeJS = () => {
-        if (typeof window === 'undefined') return
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontFamily: 'monospace', fontSize: '0.85rem' }}>
+            {lines.map((l, i) => (
+                <div key={i} className={`term-line ${l.pulse ? 'term-pulse' : ''}`}>
+                    <span style={{ color: '#64748B', marginRight: '0.5rem' }}>[{l.time}]</span>
+                    <span style={{ 
+                        color: l.type === 'SCAN' ? '#38BDF8' : 
+                               l.type === 'MATCH' ? '#FCD34D' : 
+                               l.type === 'VERDICT_T' ? '#4ADE80' : '#F87171',
+                        fontWeight: 'bold', marginRight: '0.5rem'
+                    }}>[{l.type}]</span>
+                    <span style={{ color: '#E2E8F0' }}>{l.text}</span>
+                </div>
+            ))}
+            <div className="term-line"><span className="v-typing-cursor">_</span></div>
+        </div>
+    )
+}
 
-        const THREE = (window as any).THREE
-        if (!THREE) return
+export default function Home() {
+    const [heroVisible, setHeroVisible] = useState(false)
 
-        const canvas = canvasRef.current
-        if (!canvas) return
+    const stat1 = useCounter(10847, 2500, heroVisible)
+    const stat2 = useCounter(98, 2000, heroVisible)
+    const stat3 = useCounter(6, 1000, heroVisible)
 
-        const scene = new THREE.Scene()
-        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2000)
-        camera.position.z = 500
+    useEffect(() => {
+        const loader = document.getElementById('pageLoader')
+        if (loader) setTimeout(() => { loader.classList.add('hidden'); setHeroVisible(true) }, 1000)
 
-        const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true })
-        renderer.setSize(window.innerWidth, window.innerHeight)
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-
-        const particleCount = 300
-        const particles = new THREE.BufferGeometry()
-        const positions = new Float32Array(particleCount * 3)
-        const velocities: { x: number; y: number; z: number }[] = []
-
-        for (let i = 0; i < particleCount; i++) {
-            positions[i * 3] = (Math.random() - 0.5) * 2000
-            positions[i * 3 + 1] = (Math.random() - 0.5) * 1200
-            positions[i * 3 + 2] = (Math.random() - 0.5) * 800
-            velocities.push({
-                x: (Math.random() - 0.5) * 0.5,
-                y: (Math.random() - 0.5) * 0.5,
-                z: (Math.random() - 0.5) * 0.3
+        const handleScroll = () => {
+            const h = document.getElementById('header')
+            if (h) { window.scrollY > 50 ? h.classList.add('scrolled') : h.classList.remove('scrolled') }
+            const b = document.getElementById('backToTop')
+            if (b) { window.scrollY > 400 ? b.classList.add('visible') : b.classList.remove('visible') }
+            document.querySelectorAll('.reveal').forEach(el => {
+                if (el.getBoundingClientRect().top < window.innerHeight - 60) el.classList.add('visible')
             })
         }
+        window.addEventListener('scroll', handleScroll)
+        setTimeout(handleScroll, 1200)
+        return () => window.removeEventListener('scroll', handleScroll)
+    }, [])
 
-        particles.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    const openLogin = () => document.getElementById('loginModal')?.classList.add('active')
+    const closeLogin = (e: React.MouseEvent) => { if ((e.target as HTMLElement).id === 'loginModal') document.getElementById('loginModal')?.classList.remove('active') }
 
-        const colors = [0xdc2626, 0x2563eb, 0x64748b]
-        const systems = colors.map((color, i) => {
-            const material = new THREE.PointsMaterial({
-                color,
-                size: 2 + i * 0.5,
-                transparent: true,
-                opacity: 0.6,
-                blending: THREE.AdditiveBlending
-            })
-            const system = new THREE.Points(particles.clone(), material)
-            system.rotation.x = i * 0.2
-            scene.add(system)
-            return system
-        })
+    const news = [
+        { id: 1, cat: 'Teknoloji', title: 'OpenAI GPT-5 Modelini Tanıtmaya Hazırlanıyor', excerpt: 'Yapay zeka sektöründe çığır açacak yeni model hakkında detaylar ortaya çıkmaya başladı. Uzmanlar modelin multimodal yeteneklerinin öne çıkacağını belirtiyor.', img: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=600&h=400&fit=crop', date: '2 saat önce', score: 85, verdict: 'verified', vt: 'Doğrulandı' },
+        { id: 2, cat: 'Ekonomi', title: 'Merkez Bankası Faiz Kararını Açıkladı', excerpt: 'Piyasalarda beklenen faiz kararı sonrası döviz kurlarında hareketlilik yaşandı. Analistler karara olumlu yaklaşıyor.', img: 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=600&h=400&fit=crop', date: '5 saat önce', score: 98, verdict: 'verified', vt: 'Doğrulandı' },
+        { id: 3, cat: 'Dünya', title: 'AB Yapay Zeka Düzenlemesi Yürürlüğe Girdi', excerpt: 'Avrupa Birliğinin kapsamlı AI Act yasası tüm teknoloji şirketlerini etkileyecek. Küresel standartlar değişiyor.', img: 'https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=600&h=400&fit=crop', date: '30 dk önce', score: 94, verdict: 'verified', vt: 'Doğrulandı' },
+        { id: 4, cat: 'Bilim', title: 'NASA Mars\'tan Yeni Görüntüler Paylaştı', excerpt: 'Kızıl gezegenin yüzeyinden gelen yeni fotoğraflar bilim dünyasını heyecanlandırdı.', img: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=600&h=400&fit=crop', date: '3 saat önce', score: 45, verdict: 'warning', vt: 'Tartışmalı' },
+        { id: 5, cat: 'Sağlık', title: 'Yeni Aşı Çalışmaları İlk Sonuçlarını Verdi', excerpt: 'Yeni nesil aşı adayının klinik denemelerinde umut verici sonuçlar elde edildi.', img: 'https://images.unsplash.com/photo-1584036561566-baf8f5f1b144?w=600&h=400&fit=crop', date: '8 saat önce', score: 72, verdict: 'verified', vt: 'Doğrulandı' },
+        { id: 6, cat: 'Politika', title: 'Sosyal Medyada Yayılan İddia Asılsız Çıktı', excerpt: 'Viral olan paylaşımın kaynağı araştırıldı ve iddianın gerçeği yansıtmadığı tespit edildi.', img: 'https://images.unsplash.com/photo-1495020689067-958852a7765e?w=600&h=400&fit=crop', date: '12 saat önce', score: 15, verdict: 'false', vt: 'Yalanlandı' },
+    ]
 
-        const lineMaterial = new THREE.LineBasicMaterial({ color: 0xdc2626, transparent: true, opacity: 0.12 })
-        const linesGeometry = new THREE.BufferGeometry()
-        const lines = new THREE.LineSegments(linesGeometry, lineMaterial)
-        scene.add(lines)
+    const layers = [
+        { n: 1, icon: '🧠', t: 'Semantik Vektörleştirme', d: 'Sentence Transformer ile 768 boyutlu vektöre dönüştürme.' },
+        { n: 2, icon: '🔗', t: 'Yakın Kaynak Eşleştirme', d: 'pgvector ile en benzer haberleri bulma.' },
+        { n: 3, icon: '🌐', t: 'Kaynak Çeşitliliği', d: 'Farklı kaynaklardan çapraz doğrulama.' },
+        { n: 4, icon: '⏰', t: 'Zamansal Tutarlılık', d: 'Zaman içindeki tutarlılık analizi.' },
+        { n: 5, icon: '📊', t: 'Güvenilirlik Skoru', d: 'Ağırlıklı güvenilirlik hesaplama.' },
+        { n: 6, icon: '💡', t: 'XAI Açıklamaları', d: 'Şeffaf ve anlaşılır sonuç sunumu.' },
+    ]
 
-        let mouseX = 0, mouseY = 0
-        document.addEventListener('mousemove', e => {
-            mouseX = (e.clientX / window.innerWidth) * 2 - 1
-            mouseY = -(e.clientY / window.innerHeight) * 2 + 1
-        })
-
-        function animate() {
-            requestAnimationFrame(animate)
-            const pos = particles.attributes.position.array as Float32Array
-            const linePos: number[] = []
-
-            for (let i = 0; i < particleCount; i++) {
-                const i3 = i * 3
-                pos[i3] += velocities[i].x
-                pos[i3 + 1] += velocities[i].y
-                pos[i3 + 2] += velocities[i].z
-                if (Math.abs(pos[i3]) > 1000) velocities[i].x *= -1
-                if (Math.abs(pos[i3 + 1]) > 600) velocities[i].y *= -1
-                if (Math.abs(pos[i3 + 2]) > 400) velocities[i].z *= -1
-
-                for (let j = i + 1; j < Math.min(i + 12, particleCount); j++) {
-                    const j3 = j * 3
-                    const d = Math.sqrt(
-                        (pos[i3] - pos[j3]) ** 2 +
-                        (pos[i3 + 1] - pos[j3 + 1]) ** 2 +
-                        (pos[i3 + 2] - pos[j3 + 2]) ** 2
-                    )
-                    if (d < 150) linePos.push(pos[i3], pos[i3 + 1], pos[i3 + 2], pos[j3], pos[j3 + 1], pos[j3 + 2])
-                }
-            }
-
-            particles.attributes.position.needsUpdate = true
-            linesGeometry.setAttribute('position', new THREE.Float32BufferAttribute(linePos, 3))
-            systems.forEach((s, i) => { s.rotation.y += 0.0002 * (i + 1) })
-            lines.rotation.y += 0.0002
-
-            camera.position.x += (mouseX * 50 - camera.position.x) * 0.02
-            camera.position.y += (mouseY * 30 - camera.position.y) * 0.02
-            camera.lookAt(scene.position)
-
-            renderer.render(scene, camera)
-        }
-        animate()
-
-        const handleResize = () => {
-            camera.aspect = window.innerWidth / window.innerHeight
-            camera.updateProjectionMatrix()
-            renderer.setSize(window.innerWidth, window.innerHeight)
-        }
-        window.addEventListener('resize', handleResize)
-    }
-
-    const openLoginModal = () => {
-        document.getElementById('loginModal')?.classList.add('active')
-    }
-
-    const closeLoginModal = (e: React.MouseEvent) => {
-        if ((e.target as HTMLElement).id === 'loginModal') {
-            document.getElementById('loginModal')?.classList.remove('active')
-        }
-    }
+    const scoreColor = (s: number) => s >= 70 ? '#10B981' : s >= 40 ? '#F59E0B' : '#F43F5E'
+    const verdictIcon = (v: string) => v === 'verified' ? '✅' : v === 'false' ? '❌' : '⚠️'
 
     return (
         <>
-            <Script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" strategy="beforeInteractive" />
-
-            {/* Loader */}
+            {/* ── Loader ── */}
             <div className="page-loader" id="pageLoader">
+                <div style={{ fontSize: '2.5rem', animation: 'float 2s ease-in-out infinite' }}>🛡️</div>
                 <div className="loader-logo">Fact<span>Check</span>-AI</div>
-                <div className="loader-bar">
-                    <div className="loader-progress"></div>
-                </div>
+                <div className="loader-bar"><div className="loader-progress"></div></div>
             </div>
 
-            {/* Breaking Ticker */}
-            <div className="breaking-ticker">
-                <div className="ticker-label">SON HABERLER</div>
-                <div className="ticker-content">
-                    <span className="ticker-item">OpenAI yeni GPT-5 modelini Şubat ayında tanıtacağını duyurdu</span>
-                    <span className="ticker-item">Merkez Bankası faiz kararını açıkladı: Politika faizi sabit</span>
-                    <span className="ticker-item">Galatasaray Şampiyonlar Ligi&apos;nde çeyrek finalde</span>
-                    <span className="ticker-item">NASA Mars&apos;tan yeni görüntüler paylaştı</span>
-                    <span className="ticker-item">Türkiye&apos;ye 50 milyar dolarlık teknoloji yatırımı</span>
-                    <span className="ticker-item">OpenAI yeni GPT-5 modelini Şubat ayında tanıtacağını duyurdu</span>
-                    <span className="ticker-item">Merkez Bankası faiz kararını açıkladı: Politika faizi sabit</span>
-                    <span className="ticker-item">Galatasaray Şampiyonlar Ligi&apos;nde çeyrek finalde</span>
-                </div>
-            </div>
 
-            {/* Header */}
+
+            {/* ── Header ── */}
             <header className="header" id="header">
-                <a href="#" className="logo">
-                    FactCheck-AI
-                </a>
+                <Link href="/" className="logo">
+                    <div className="logo-icon">🛡️</div>
+                    FactCheck<span>-AI</span>
+                </Link>
                 <nav className="nav-main">
-                    <a href="#" className="nav-link active">Ana Sayfa</a>
-                    <a href="#analyze" className="nav-link">Analiz</a>
-                    <a href="#layers" className="nav-link">Nasıl Çalışır?</a>
-                    <a href="#news" className="nav-link">Haberler</a>
+                    <Link href="/" className="nav-link active">Ana Sayfa</Link>
+                    <Link href="/verify" className="nav-link">Doğrulama</Link>
+                    <Link href="/explore" className="nav-link">Keşfet</Link>
                 </nav>
                 <div className="header-actions">
-                    <button className="btn-ghost" onClick={openLoginModal}>Giriş Yap</button>
-                    <button className="btn-primary" onClick={openLoginModal}>Kayıt Ol</button>
+                    <button className="btn-ghost" onClick={openLogin}>Giriş Yap</button>
+                    <button className="btn-primary" onClick={openLogin}>Ücretsiz Başla</button>
                 </div>
             </header>
 
-            {/* Hero */}
-            <section className="hero">
-                <canvas id="hero-canvas" ref={canvasRef}></canvas>
+            {/* ═══ HERO ═══ */}
+            <section className="h-hero">
+                {/* Background effects */}
+                <div className="h-hero-grid"></div>
+                <div className="h-hero-glow h-hero-glow-1"></div>
+                <div className="h-hero-glow h-hero-glow-2"></div>
+                {Array.from({ length: 15 }).map((_, i) => (
+                    <div key={i} className="h-particle" style={{
+                        left: `${Math.random() * 100}%`,
+                        top: `${Math.random() * 100}%`,
+                        width: `${3 + Math.random() * 6}px`,
+                        height: `${3 + Math.random() * 6}px`,
+                        animationDelay: `${Math.random() * 6}s`,
+                        animationDuration: `${10 + Math.random() * 15}s`,
+                    }} />
+                ))}
 
-                {/* Aurora Effect */}
-                <div className="aurora-container">
-                    <div className="aurora"></div>
-                    <div className="aurora aurora-2"></div>
-                    <div className="aurora aurora-3"></div>
-                </div>
-
-                {/* Morphing Blobs */}
-                <div className="morphing-blob blob-1"></div>
-                <div className="morphing-blob blob-2"></div>
-                <div className="morphing-blob blob-3"></div>
-
-                {/* Lens Flare */}
-                <div className="lens-flare"></div>
-
-                <div className="hero-grid"></div>
-                <div className="hero-left-gradient"></div>
-
-                {/* Floating Geometric Elements */}
-                <div className="floating-elements">
-                    <div className="geo-shape geo-1"></div>
-                    <div className="geo-shape geo-2"></div>
-                    <div className="geo-shape geo-3"></div>
-                    <div className="geo-shape geo-4"></div>
-                </div>
-
-                {/* Animated Glow Orbs */}
-                <div className="glow-orb glow-orb-1"></div>
-                <div className="glow-orb glow-orb-2"></div>
-                <div className="glow-orb glow-orb-3"></div>
-
-                <div className="hero-split">
-                    {/* SOL TARAF: Ana Başlık ve Açıklamalar */}
-                    <div className="hero-content">
-                        <div className="hero-badge">
-                            <div className="live-dot"></div>
-                            <span>Yapay Zeka Destekli Doğrulama Platformu</span>
-                        </div>
-
-                        <h1 className="hero-title">
-                            <span className="title-line">Haberlerin</span>
-                            <span className="title-line">Gerçekliğini</span>
-                            <span className="title-line">Keşfedin</span>
-                        </h1>
-
-                        <p className="hero-excerpt">
-                            Yapay zeka destekli 6 katmanlı analiz sistemi ile haberleri ve iddiaları doğrulayın.
-                            <strong>Kaynak çeşitliliği</strong>, <strong>zamansal tutarlılık</strong> ve
-                            <strong>semantik benzerlik</strong> ile güvenilir sonuçlar.
-                        </p>
-
-                        <div className="hero-cta-group">
-                            {/* Scroll butonu: Kullanıcıyı sayfadaki analiz bölümüne kaydırır */}
-                            <button className="btn-hero-primary" onClick={() => document.querySelector('.analysis-section')?.scrollIntoView({ behavior: 'smooth' })}>
-                                Analize Başla
-                            </button>
-                            <a href="#layers" className="btn-hero-secondary">
-                                Nasıl Çalışır?
-                            </a>
-                        </div>
+                <div className="h-hero-inner">
+                    {/* Shield */}
+                    <div className="h-shield">
+                        <div className="h-shield-ring h-shield-ring-1"></div>
+                        <div className="h-shield-ring h-shield-ring-2"></div>
+                        <span className="h-shield-icon">🛡️</span>
                     </div>
 
-                    {/* Right: Featured News Card */}
-                    <div className="hero-featured">
-                        <div className="featured-card">
-                            <div className="scan-line"></div>
-                            <div className="featured-label">
-                                <span className="pulse-dot"></span>
-                                Son Doğrulanan
-                            </div>
-                            <div className="featured-image">
-                                <img src="https://images.unsplash.com/photo-1677442136019-21780ecad995?w=600&h=400&fit=crop" alt="AI News" />
-                                <div className="featured-overlay"></div>
-                            </div>
-                            <div className="featured-content">
-                                <div className="featured-category">Teknoloji</div>
-                                <h3 className="featured-title">OpenAI&apos;ın GPT-5 Duyurusu Hakkındaki İddialar</h3>
-                                <div className="featured-result">
-                                    <div className="result-score">
-                                        <div className="score-circle" style={{ '--score': 85 } as React.CSSProperties}>
-                                            <span>0</span>
-                                        </div>
-                                    </div>
-                                    <div className="result-details">
-                                        <div className="result-status verified">Büyük Ölçüde Doğru</div>
-                                        <div className="result-sources">5 farklı kaynakta doğrulandı</div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="featured-glow"></div>
-                        </div>
+                    <h1 className="h-hero-title">
+                        Haberlerin Gerçekliğini<br /><span>Sorgulayın</span>
+                    </h1>
 
-                        {/* Mini verification cards */}
-                        <div className="mini-verifications">
-                            <div className="mini-card">
-                                <span className="mini-text">Merkez Bankası kararı</span>
-                                <span className="mini-score">98%</span>
-                            </div>
-                            <div className="mini-card">
-                                <span className="mini-text">Sosyal medya iddiası</span>
-                                <span className="mini-score">45%</span>
-                            </div>
+                    <p className="h-hero-sub">
+                        6 katmanlı yapay zeka analizi ile haberleri ve iddiaları doğruluyoruz.
+                    </p>
+
+                    {/* Search */}
+                    <div className="h-search">
+                        <span className="h-search-icon">🔍</span>
+                        <input type="text" className="h-search-input" placeholder="Bir haber veya iddia girin..."
+                            onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLInputElement).value) window.location.href = `/verify?text=${encodeURIComponent((e.target as HTMLInputElement).value)}` }}
+                        />
+                        <Link href="/verify" className="h-search-btn">Doğrula</Link>
+                    </div>
+
+                    {/* Stats */}
+                    <div className="h-stats">
+                        <div className="h-stat">
+                            <span className="h-stat-num">{stat1.toLocaleString('tr-TR')}+</span>
+                            <span className="h-stat-lbl">Doğrulama</span>
+                        </div>
+                        <div className="h-stat-divider"></div>
+                        <div className="h-stat">
+                            <span className="h-stat-num h-stat-green">%{stat2}</span>
+                            <span className="h-stat-lbl">Başarı</span>
+                        </div>
+                        <div className="h-stat-divider"></div>
+                        <div className="h-stat">
+                            <span className="h-stat-num h-stat-amber">{stat3}</span>
+                            <span className="h-stat-lbl">Katman</span>
+                        </div>
+                        <div className="h-stat-divider"></div>
+                        <div className="h-stat">
+                            <span className="h-stat-num h-stat-purple">24/7</span>
+                            <span className="h-stat-lbl">Aktif</span>
                         </div>
                     </div>
-                </div>
-
-                <div className="scroll-indicator" onClick={() => document.querySelector('.analysis-section')?.scrollIntoView({ behavior: 'smooth' })}>
-                    <span>Aşağı Kaydır</span>
                 </div>
             </section>
 
-            <div className="section-divider"></div>
-
-            {/* Analysis Section */}
-            <section className="analysis-section" id="analyze">
-                <div className="section-header">
-                    <div className="section-label">Stratejik Analiz Merkezi</div>
-                    <h2 className="section-title">Haber Doğrulama ve <span>Bilgi Asistanı</span></h2>
-                    <p className="section-subtitle">Yapay zeka katmanlarımızla haberleri saniyeler içinde doğrulayın veya merak ettiğiniz gelişmeleri sorun.</p>
+            {/* ═══ TURKISH SOURCES MARQUEE ═══ */}
+            <div className="sources-marquee">
+                <div className="marquee-label">Güvenilir Kaynaklardan Eşzamanlı Doğrulama:</div>
+                <div className="marquee-track">
+                    <div className="marquee-content">
+                        {['Anadolu Ajansı', 'TRT Haber', 'NTV', 'Habertürk', 'Sözcü', 'Sabah', 'Doğruluk Payı', 'Teyit'].map(s => <span key={`m1-${s}`} className="marquee-item">{s}</span>)}
+                        {/* Duplicate for infinite loop */}
+                        {['Anadolu Ajansı', 'TRT Haber', 'NTV', 'Habertürk', 'Sözcü', 'Sabah', 'Doğruluk Payı', 'Teyit'].map(s => <span key={`m2-${s}`} className="marquee-item">{s}</span>)}
+                    </div>
                 </div>
+            </div>
 
-                <div className="analysis-container reveal-on-scroll">
-                    <div className="analysis-card">
-                        <div className="analysis-input-wrapper">
-                            <textarea
-                                className="analysis-input"
-                                placeholder="Bir haber girin veya dünyada neler olup bittiğini sorun..."
-                                value={analysisText}
-                                onChange={(e) => setAnalysisText(e.target.value)}
-                            />
-                            {isAnalyzing && (
-                                <div className="scanner-line"></div>
-                            )}
+            {/* ═══ LIVE TERMINAL ═══ */}
+            <section className="section section-dark">
+                <div className="container">
+                    <div className="terminal-wrapper reveal">
+                        <div className="terminal-header">
+                            <div className="terminal-dots"><span></span><span></span><span></span></div>
+                            <span className="terminal-title">factcheck-ai@core: ~</span>
+                            <span className="terminal-status"><span className="status-blink"></span> Canlı İzleme</span>
                         </div>
+                        <div className="terminal-body" id="termBody">
+                            <LiveTerminal />
+                        </div>
+                    </div>
+                </div>
+            </section>
 
-                        <div className="analysis-actions">
-                            <div className="analysis-info">
-                                <span>6 katmanlı yapay zeka analizi uygulanır</span>
+            {/* ═══ NEWS FEED ═══ */}
+            <section className="section" id="news">
+                <div className="container">
+                    <div className="section-header reveal">
+                        <div className="section-label">📰 Son Doğrulamalar</div>
+                        <h2 className="section-title">Güncel <span>Haberler</span></h2>
+                        <p className="section-subtitle">Yapay zeka tarafından analiz edilen en son haberler ve doğrulama sonuçları.</p>
+                    </div>
+
+                    {/* Featured */}
+                    <div className="featured-card reveal">
+                        <div className="featured-image">
+                            <img src={news[2].img} alt={news[2].title} />
+                            <div className="featured-overlay">
+                                <span className="featured-badge">ÖNE ÇIKAN</span>
                             </div>
-                            <button
-                                className={`btn-verify ${isAnalyzing ? 'analyzing' : ''}`}
-                                onClick={handleAnalyze}
-                                disabled={isAnalyzing || !analysisText}
-                            >
-                                {isAnalyzing ? (
-                                    <>
-                                        <span className="loader-mini"></span>
-                                        Analiz Ediliyor...
-                                    </>
-                                ) : (
-                                    <>
-                                        Analiz Et
-                                    </>
-                                )}
-                            </button>
+                        </div>
+                        <div className="featured-body">
+                            <div className="featured-top">
+                                <div className={`verdict-pill ${news[2].verdict}`}>{verdictIcon(news[2].verdict)} {news[2].vt}</div>
+                                <span className="featured-time">{news[2].date}</span>
+                            </div>
+                            <h2 className="featured-title">{news[2].title}</h2>
+                            <p className="featured-excerpt">{news[2].excerpt}</p>
+                            <div className="featured-bottom">
+                                <div className="score-bar-group">
+                                    <div className="score-bar-label">Güvenilirlik: <strong>%{news[2].score}</strong></div>
+                                    <div className="score-bar"><div className="score-bar-fill" style={{ width: `${news[2].score}%`, background: scoreColor(news[2].score) }}></div></div>
+                                </div>
+                                <Link href="/verify" className="featured-btn">Detaylı Analiz →</Link>
+                            </div>
                         </div>
                     </div>
 
-                    {analysisError && (
-                        <div className="analysis-error">
-                            {analysisError}
-                        </div>
-                    )}
-
-                    {/* ANALİZ SONUÇ DASHBOARD'U: Backend'den sonuç gelince görünür */}
-                    {analysisResult && (
-                        <div className="analysis-result-dashboard">
-                            <div className="result-main-card">
-                                <div className="result-header">
-                                    {/* Sonuç Gösterge Paneli */}
-                                    {(analysisResult.intent === 'question' || analysisResult.intent === 'claim' || !analysisResult.intent) ? (
-                                        <>
-                                            <div className="verdict-container">
-                                                <span className="verdict-label">Analiz Sonucu</span>
-                                                <div className={`verdict-badge ${analysisResult.verdict?.toUpperCase().includes('EVET') || analysisResult.verdict?.toUpperCase().includes('DOĞRULANDI') ? 'evet' :
-                                                    analysisResult.verdict?.toUpperCase().includes('HAYIR') || analysisResult.verdict?.toUpperCase().includes('YALANLANDI') ? 'hayir' :
-                                                        analysisResult.verdict?.toUpperCase().includes('TARTIŞMALI') || analysisResult.verdict?.toUpperCase().includes('KARMAŞIK') ? 'tartismali' : 'belirsiz'
-                                                    }`}>
-                                                    {analysisResult.verdict}
-                                                </div>
-                                            </div>
-
-                                            {(analysisResult.intent === 'claim' || !analysisResult.intent) && (
-                                                <div className="confidence-meter">
-                                                    <svg viewBox="0 0 36 36" className="circular-chart">
-                                                        <path className="circle-bg"
-                                                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                                                        />
-                                                        <path className="circle"
-                                                            strokeDasharray={`${analysisResult.confidence_score}, 100`}
-                                                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                                                        />
-                                                        <text x="18" y="20.35" className="percentage">{Math.round(analysisResult.confidence_score)}%</text>
-                                                    </svg>
-                                                    <span className="meter-label">Güven Skoru</span>
-                                                </div>
-                                            )}
-                                        </>
-                                    ) : null}
-
-                                    <div className="result-summary">
-                                        <h3>{analysisResult.intent === 'chat' ? 'Asistan' : analysisResult.intent === 'question' ? 'Cevap' : 'Analiz Özeti'}</h3>
-                                        {/* XAI: Yapay zekanın insansı açıklaması */}
-                                        <p>{analysisResult.xai_explanation}</p>
+                    {/* Grid */}
+                    <div className="news-grid">
+                        {news.filter((_, i) => i !== 2).map((n, idx) => (
+                            <article key={n.id} className="news-card reveal" style={{ transitionDelay: `${idx * 0.08}s` }}>
+                                <div className="news-card-img">
+                                    <img src={n.img} alt={n.title} />
+                                    <div className="news-card-verdict">
+                                        <span className={`verdict-pill sm ${n.verdict}`}>{verdictIcon(n.verdict)} {n.vt}</span>
                                     </div>
                                 </div>
+                                <div className="news-card-body">
+                                    <span className="news-card-cat">{n.cat}</span>
+                                    <h3 className="news-card-title">{n.title}</h3>
+                                    <p className="news-card-excerpt">{n.excerpt}</p>
+                                    <div className="news-card-foot">
+                                        <span className="news-card-date">{n.date}</span>
+                                        <div className="news-card-score" style={{ color: scoreColor(n.score) }}>
+                                            <div className="mini-bar"><div style={{ width: `${n.score}%`, background: scoreColor(n.score) }}></div></div>
+                                            %{n.score}
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+                        ))}
+                    </div>
+                </div>
+            </section>
 
-                                {/* Skor Metrikleri: Backend'den gelen teknik detaylar */}
-                                <div className="metrics-grid">
-                                    <div className="metric-item">
-                                        <span className="metric-label">Yapay Zeka Doğruluk Payı</span>
-                                        <div className="metric-value-bar">
-                                            <div className="value-fill success" style={{ width: `${analysisResult.llm_truth_score * 100}%` }}></div>
+            {/* ═══ HOW IT WORKS ═══ */}
+            <section className="section section-alt" id="layers">
+                <div className="container">
+                    <div className="section-header reveal">
+                        <div className="section-label">⚙️ 6 Katmanlı Analiz</div>
+                        <h2 className="section-title">Nasıl <span>Çalışır</span>?</h2>
+                        <p className="section-subtitle">Her haber ve iddia 6 bağımsız katmandan geçerek analiz edilir.</p>
+                    </div>
+                    <div className="layers-flow">
+                        {layers.map((l, idx) => (
+                            <div key={l.n} className="layer-step reveal" style={{ transitionDelay: `${idx * 0.1}s` }}>
+                                <div className="layer-icon-wrap">
+                                    <div className="layer-icon">{l.icon}</div>
+                                    <span className="layer-num">{l.n}</span>
+                                </div>
+                                <h3 className="layer-title">{l.t}</h3>
+                                <p className="layer-desc">{l.d}</p>
+                                {idx < 5 && <div className="layer-arrow">→</div>}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </section>
+            {/* ═══ EXTENSION PROMO ═══ */}
+            <section className="section ext-section">
+                <div className="container">
+                    <div className="ext-grid">
+                        <div className="ext-content reveal">
+                            <div className="section-label" style={{ background: 'rgba(255,255,255,.1)', color: '#fff', borderColor: 'rgba(255,255,255,.2)' }}>🚀 Yakında Geliyor</div>
+                            <h2 className="section-title" style={{ color: '#fff' }}>Haberleri <span>Kaynağında</span> Yakalayın</h2>
+                            <p className="ext-desc">
+                                Sosyal medyada (Twitter, Instagram) gezerken şüpheli içeriği FactCheck-AI tarayıcı eklentisiyle tek tıkla analiz edin. Sekme değiştirmeden anında sonuç alın.
+                            </p>
+                            <ul className="ext-features">
+                                <li>✨ Sosyal medya platformlarına tam entegre</li>
+                                <li>⚡ 2 saniye altında yapay zeka analizi</li>
+                                <li>🔒 Gizlilik odaklı (Sadece seçtiğiniz metin taranır)</li>
+                            </ul>
+                            <button className="btn-primary btn-lg" style={{ background: '#fff', color: '#4F46E5' }}>Eklentiyi Bekleme Listesine Ekle</button>
+                        </div>
+                        <div className="ext-visual reveal" style={{ transitionDelay: '.2s' }}>
+                            {/* Fake Browser Window */}
+                            <div className="fake-browser">
+                                <div className="fb-header">
+                                    <div className="fb-dots"><span></span><span></span><span></span></div>
+                                </div>
+                                <div className="fb-body">
+                                    <div className="fb-tweet">
+                                        <div className="fb-avatar"></div>
+                                        <div className="fb-tweet-content">
+                                            <div className="fb-name">Anonim Hesap <span style={{ color: '#888' }}>@anonim</span></div>
+                                            <div className="fb-text">"Son dakika: Yeni yasa tasarısı ile tüm sosyal medya hesapları kapatılacak!"</div>
+                                            <div className="fb-image"></div>
                                         </div>
-                                        <span className="metric-subtext">Derin Muhakeme Analizi</span>
                                     </div>
-                                    <div className="metric-item">
-                                        <span className="metric-label">Kaynak Çeşitliliği</span>
-                                        <div className="metric-value-bar">
-                                            <div className="value-fill" style={{ width: `${analysisResult.source_diversity_score * 100}%` }}></div>
+                                    {/* Extension Popup */}
+                                    <div className="fb-popup">
+                                        <div className="fb-popup-head">
+                                            <span style={{ fontSize: '1rem' }}>🛡️</span> FactCheck-AI Analizi
                                         </div>
-                                        <span className="metric-subtext">3+ Kaynak Doğrulaması</span>
-                                    </div>
-                                    <div className="metric-item">
-                                        <span className="metric-label">Semantik Benzerlik</span>
-                                        <div className="metric-value-bar">
-                                            <div className="value-fill" style={{ width: `${analysisResult.llm_claim_analysis_score * 100}%` }}></div>
+                                        <div className="fb-popup-body">
+                                            <div style={{ color: '#EF4444', fontWeight: 'bold', marginBottom: '4px' }}>❌ YALANLANDI (%12)</div>
+                                            <div style={{ fontSize: '0.75rem', color: '#64748B' }}>İddia resmi kaynaklarca doğrulanmıyor. Manipülatif içerik.</div>
                                         </div>
-                                        <span className="metric-subtext">Veritabanı Uyumu</span>
-                                    </div>
-                                    <div className="metric-item">
-                                        <span className="metric-label">Zamansal Ceza</span>
-                                        <div className="metric-value-bar">
-                                            <div className="value-fill warning" style={{ width: `${analysisResult.temporal_penalty_score * 100}%` }}></div>
-                                        </div>
-                                        <span className="metric-subtext">Tarih Tutarsızlığı</span>
                                     </div>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
 
-                            <div className="similar-news-list">
-                                <h3>Benzer Haberler ({analysisResult.similar_news?.length || 0})</h3>
-                                <div className="news-scroll-area">
-                                    {analysisResult.similar_news?.map((news: any, idx: number) => (
-                                        <a key={idx} href={news.url} target="_blank" rel="noopener noreferrer" className="similar-news-item">
-                                            <div className="source-info">
-                                                <span className="similarity-tag">%{Math.round(news.semantic_similarity_score * 100)} Uyum</span>
-                                            </div>
-                                            <h4>{news.title}</h4>
-                                            <p>{news.content.substring(0, 100)}...</p>
-                                        </a>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                </div>
-            </section >
 
-            {/* 6 Layers Section */}
-            < section className="layers-section" id="layers" >
-                <div className="section-header">
-                    <div className="section-label">6 Katmanlı Analiz</div>
-                    <h2 className="section-title">Nasıl <span>Doğrulama</span> Yapıyoruz?</h2>
-                </div>
-                <div className="layers-grid">
-                    <div className="layer-card">
-                        <div className="layer-number">1</div>
-                        <h3 className="layer-title">Semantik Vektörleştirme</h3>
-                        <p className="layer-desc">Metninizi Sentence Transformer ile 768 boyutlu vektöre dönüştürüyoruz.</p>
-                    </div>
-                    <div className="layer-card">
-                        <div className="layer-number">2</div>
-                        <h3 className="layer-title">Yakın Kaynak Eşleştirme</h3>
-                        <p className="layer-desc">PostgreSQL pgvector ile en benzer haberleri buluyoruz.</p>
-                    </div>
-                    <div className="layer-card">
-                        <div className="layer-number">3</div>
-                        <h3 className="layer-title">Kaynak Çeşitliliği</h3>
-                        <p className="layer-desc">Farklı kaynaklardan doğrulama yaparak güvenilirliği artırıyoruz.</p>
-                    </div>
-                    <div className="layer-card">
-                        <div className="layer-number">4</div>
-                        <h3 className="layer-title">Zamansal Tutarlılık</h3>
-                        <p className="layer-desc">Haberlerin zaman içindeki tutarlılığını analiz ediyoruz.</p>
-                    </div>
-                    <div className="layer-card">
-                        <div className="layer-number">5</div>
-                        <h3 className="layer-title">Güvenilirlik Skoru</h3>
-                        <p className="layer-desc">Kaynak güvenilirliğine göre ağırlıklı skor hesaplıyoruz.</p>
-                    </div>
-                    <div className="layer-card">
-                        <div className="layer-number">6</div>
-                        <h3 className="layer-title">XAI Açıklamaları</h3>
-                        <p className="layer-desc">Şeffaf ve anlaşılır açıklamalarla sonuçları sunuyoruz.</p>
-                    </div>
-                </div>
-            </section >
 
-            {/* News Section */}
-            < section className="news-section" id="news" >
-                <div className="section-header">
-                    <div className="section-label">Güncel Haberler</div>
-                    <h2 className="section-title">Son <span>Doğrulamalar</span></h2>
-                </div>
-                <div className="news-grid">
-                    <div className="news-card">
-                        <div className="news-image">
-                            <img src="https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=400&h=250&fit=crop" alt="Ekonomi haberi" />
-                        </div>
-                        <div className="news-content">
-                            <div className="news-category">Ekonomi</div>
-                            <h3 className="news-title">Türkiye ekonomisinde son gelişmeler</h3>
-                            <p className="news-excerpt">Merkez Bankası&apos;nın faiz kararı piyasaları nasıl etkiledi?</p>
-                            <div className="news-meta">
-                                <span className="news-date">2 saat önce</span>
-                                <span className="news-score verified">Doğrulandı</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="news-card">
-                        <div className="news-image">
-                            <img src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=400&h=250&fit=crop" alt="Teknoloji haberi" />
-                        </div>
-                        <div className="news-content">
-                            <div className="news-category">Teknoloji</div>
-                            <h3 className="news-title">Yapay zeka alanında yeni gelişmeler</h3>
-                            <p className="news-excerpt">OpenAI&apos;ın yeni modeli hakkında bilmeniz gerekenler.</p>
-                            <div className="news-meta">
-                                <span className="news-date">5 saat önce</span>
-                                <span className="news-score verified">Doğrulandı</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="news-card">
-                        <div className="news-image">
-                            <img src="https://images.unsplash.com/photo-1546519638-68e109498ffc?w=400&h=250&fit=crop" alt="Spor haberi" />
-                        </div>
-                        <div className="news-content">
-                            <div className="news-category">Spor</div>
-                            <h3 className="news-title">Galatasaray&apos;ın tarihi başarısı</h3>
-                            <p className="news-excerpt">Şampiyonlar Ligi&apos;nde çeyrek finale yükselme.</p>
-                            <div className="news-meta">
-                                <span className="news-date">1 gün önce</span>
-                                <span className="news-score verified">Doğrulandı</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section >
 
-            {/* Newsletter */}
-            < section className="newsletter-section" >
-                <div className="newsletter-container reveal-on-scroll">
-                    <h2 className="newsletter-title">Güncel Kalın</h2>
-                    <p className="newsletter-desc">Her gün en önemli haberleri ve doğrulama raporlarını e-postanıza gönderelim.</p>
-                    <form className="newsletter-form" onSubmit={(e) => e.preventDefault()}>
-                        <input type="email" className="newsletter-input" placeholder="E-posta adresiniz" />
-                        <button type="submit" className="newsletter-btn">Abone Ol</button>
-                    </form>
-                </div>
-            </section >
 
-            {/* Footer */}
-            < footer className="footer-enhanced" >
-                <div className="footer-main">
-                    <div className="footer-brand-section">
-                        <h3>FactCheck-AI</h3>
+            {/* ═══ FOOTER ═══ */}
+            <footer className="footer">
+                <div className="footer-grid">
+                    <div className="footer-brand">
+                        <h3>🛡️ FactCheck-AI</h3>
                         <p>Yapay zeka destekli haber doğrulama platformu. Güvenilir, şeffaf ve hızlı.</p>
-                        <div className="footer-social">
-                            <a href="#" className="social-link">𝕏</a>
-                            <a href="#" className="social-link">in</a>
-                            <a href="#" className="social-link">f</a>
-                            <a href="#" className="social-link">▶</a>
-                        </div>
                     </div>
-                    <div className="footer-links">
-                        <div className="footer-column">
-                            <h4>Platform</h4>
-                            <ul>
-                                <li><a href="#">Nasıl Çalışır?</a></li>
-                                <li><a href="#">Fiyatlandırma</a></li>
-                                <li><a href="#">API</a></li>
-                                <li><a href="#">Entegrasyonlar</a></li>
-                            </ul>
-                        </div>
-                        <div className="footer-column">
-                            <h4>Şirket</h4>
-                            <ul>
-                                <li><a href="#">Hakkımızda</a></li>
-                                <li><a href="#">Kariyer</a></li>
-                                <li><a href="#">Blog</a></li>
-                                <li><a href="#">İletişim</a></li>
-                            </ul>
-                        </div>
-                        <div className="footer-column">
-                            <h4>Yasal</h4>
-                            <ul>
-                                <li><a href="#">Gizlilik Politikası</a></li>
-                                <li><a href="#">Kullanım Şartları</a></li>
-                                <li><a href="#">KVKK</a></li>
-                                <li><a href="#">Çerez Politikası</a></li>
-                            </ul>
-                        </div>
+                    <div className="footer-col">
+                        <h4>Platform</h4>
+                        <ul><li><Link href="/verify">Doğrulama</Link></li><li><Link href="/explore">Keşfet</Link></li><li><a href="#layers">Nasıl Çalışır?</a></li></ul>
+                    </div>
+                    <div className="footer-col">
+                        <h4>Şirket</h4>
+                        <ul><li><a href="#">Hakkımızda</a></li><li><a href="#">Blog</a></li><li><a href="#">İletişim</a></li></ul>
+                    </div>
+                    <div className="footer-col">
+                        <h4>Yasal</h4>
+                        <ul><li><a href="#">Gizlilik Politikası</a></li><li><a href="#">Kullanım Şartları</a></li><li><a href="#">KVKK</a></li></ul>
                     </div>
                 </div>
-                <div className="footer-bottom-bar">
+                <div className="footer-bottom">
                     <span>© 2026 FactCheck-AI. Tüm hakları saklıdır.</span>
-                    <span>Türkiye&apos;de geliştirildi</span>
+                    <span>Türkiye&apos;de geliştirildi 🇹🇷</span>
                 </div>
-            </footer >
+            </footer>
 
-            {/* Login Modal */}
-            < div className="login-modal" id="loginModal" onClick={closeLoginModal} >
-                <div className="login-card">
-                    <button className="login-close" onClick={() => document.getElementById('loginModal')?.classList.remove('active')}>Kapat</button>
-                    <div className="login-header">
-                        <h2>Hoş Geldiniz</h2>
-                        <p>Hesabınıza giriş yaparak devam edin</p>
-                    </div>
-                    <form className="login-form" onSubmit={(e) => e.preventDefault()}>
-                        <input type="email" className="form-input" placeholder="E-posta adresiniz" />
-                        <input type="password" className="form-input" placeholder="Şifreniz" />
+            {/* ── Login Modal ── */}
+            <div className="modal-overlay" id="loginModal" onClick={closeLogin}>
+                <div className="modal-box">
+                    <button className="modal-close" onClick={() => document.getElementById('loginModal')?.classList.remove('active')}>✕</button>
+                    <div className="modal-header"><h2>Hoş Geldiniz</h2><p>Hesabınıza giriş yaparak devam edin</p></div>
+                    <form onSubmit={e => e.preventDefault()}>
+                        <div className="form-group"><label>E-posta</label><input type="email" className="form-input" placeholder="E-posta adresiniz" /></div>
+                        <div className="form-group"><label>Şifre</label><input type="password" className="form-input" placeholder="Şifreniz" /></div>
                         <button type="submit" className="login-btn">Giriş Yap</button>
                     </form>
-                    <div className="login-divider">veya</div>
-                    <div className="social-login">
-                        <button className="social-btn">G</button>
-                        <button className="social-btn">f</button>
-                        <button className="social-btn">🍎</button>
-                    </div>
-                    <div className="login-footer">
-                        Hesabınız yok mu? <a href="#">Kayıt Ol</a>
-                    </div>
+                    <div className="modal-divider">veya</div>
+                    <div className="social-login"><button className="social-btn">G</button><button className="social-btn">f</button><button className="social-btn">🍎</button></div>
+                    <div className="modal-footer">Hesabınız yok mu? <a href="#">Kayıt Ol</a></div>
                 </div>
-            </div >
+            </div>
 
-            {/* Back to Top */}
-            <button className="back-to-top" id="backToTop" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-                ↑
-            </button>
+            <button className="back-to-top" id="backToTop" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>↑</button>
         </>
     )
 }

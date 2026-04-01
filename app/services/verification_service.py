@@ -13,12 +13,17 @@ async def verify_single_claim(claim: str, supabase_client) -> dict:
     """
     try:
         query_embedding = embedding_model.encode(claim, convert_to_numpy=True).tolist()
-        rpc_result = supabase_client.rpc(
-            "match_news_embeddings",
-            {"query_embedding": query_embedding, "match_threshold": 0.4, "match_count": 10}
-        ).execute()
-        
-        similar_news = rpc_result.data if rpc_result.data else []
+        try:
+            rpc_result = await asyncio.to_thread(
+                supabase_client.rpc(
+                    "match_news_embeddings",
+                    {"query_embedding": query_embedding, "match_threshold": 0.4, "match_count": 10}
+                ).execute
+            )
+            similar_news = rpc_result.data if rpc_result.data else []
+        except Exception as e:
+            print(f"verify_single_claim RPC Error: {e}")
+            similar_news = []
         
         try:
             live_items = search_realtime_news(claim, limit=3)
@@ -105,19 +110,32 @@ async def process_verification(request_text: str, supabase_client):
     similar_news_items = []
     
     async def fetch_db_news():
-        return supabase_client.rpc(
-            "match_news_embeddings",
-            {"query_embedding": query_embedding, "match_threshold": 0.42, "match_count": 10}
-        ).execute()
+        try:
+            # supabase-py execute() is synchronous, so we run it in a thread
+            return await asyncio.to_thread(
+                supabase_client.rpc(
+                    "match_news_embeddings",
+                    {"query_embedding": query_embedding, "match_threshold": 0.42, "match_count": 10}
+                ).execute
+            )
+        except Exception as e:
+            print(f"Supabase RPC Error: {e}")
+            class MockRPCResult:
+                data = []
+            return MockRPCResult()
 
     async def fetch_live_news():
-        return await asyncio.to_thread(search_realtime_news, refined_query, 5)
+        try:
+            return await asyncio.to_thread(search_realtime_news, refined_query, 5)
+        except Exception as e:
+            print(f"Live News Fetch Error: {e}")
+            return []
 
     db_task = fetch_db_news()
     live_task = fetch_live_news()
     rpc_result, live_news_items = await asyncio.gather(db_task, live_task)
     
-    raw_db_news = rpc_result.data if rpc_result.data else []
+    raw_db_news = getattr(rpc_result, "data", []) if hasattr(rpc_result, "data") else (rpc_result.data if rpc_result and hasattr(rpc_result, "data") else [])
     for item in raw_db_news:
         distance = item.get('distance', 1.0)
         item["semantic_similarity_score"] = 1 - distance

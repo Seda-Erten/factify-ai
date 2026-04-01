@@ -1,0 +1,24 @@
+/* Content Script Styles */
+.factcheck-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 12px;
+    margin-top: 8px;
+    background: #4F46E5;
+    color: #fff;
+    border: none;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    cursor: pointer;
+    transition: all 0.2s;
+    opacity: 0.85;
+}
+
+.factcheck-btn:hover {
+    background: #3730A3;
+    opacity: 1;
+    transform: scale(1.05);
+}
