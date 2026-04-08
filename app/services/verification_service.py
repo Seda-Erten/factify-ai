@@ -3,6 +3,7 @@ import asyncio
 import numpy as np
 from datetime import datetime
 from app.services import llm_service
+from app.services.nli_service import get_nli_score
 from app.utils import extract_dates_from_text, calculate_temporal_relevance, calculate_verification_metrics
 from app.search_provider import search_realtime_news
 from app.embedding import model as embedding_model
@@ -80,20 +81,25 @@ async def process_verification(request_text: str, supabase_client):
     current_date = datetime.now().strftime("%d %B %Y")
 
     if intent == "chat":
-        xai_explanation = await llm_service.generate_xai_explanation_with_llm(
+        chat_response = await llm_service.generate_xai_explanation_with_llm(
             [], 0.0, intent="chat", verdict="SOHBET", user_query=request_text, current_date=current_date
         )
         return {
-            "intent": "chat",
+            "message": "Verification completed",
+            "intent": intent,
             "verdict": "SOHBET",
-            "xai_explanation": xai_explanation,
+            "xai_explanation": chat_response,
             "confidence_score": 0.0,
+            "llm_truth_score": 0.0,
             "query_embedding": [],
             "similar_news": [],
             "source_diversity_score": 0.0,
             "temporal_penalty_score": 0.0,
             "llm_claim_analysis_score": 0.0,
-            "metrics": {"precision": 0, "recall": 0, "f1_score": 0, "accuracy": 0, "processing_time_ms": int((time.time() - start_time) * 1000)}
+            "metrics": {
+                "precision": 0, "recall": 0, "f1_score": 0, "accuracy": 0,
+                "processing_time_ms": int((time.time() - start_time) * 1000)
+            }
         }
 
     # Katman 2: Sorgu İyileştirme
@@ -217,10 +223,58 @@ async def process_verification(request_text: str, supabase_client):
 
     # Katman 7: Nihai Karar ve XAI Üretimi (Ağırlıklı Haberlerle)
     print("Layer 7: Scientific Decision & XAI Generation...")
+    
+    precomputed_verdict = None
+    final_nli_score = 0.0
+
+    # NLI Çelişki Analizi sadece "claim" (iddia) intent'inde çalışır.
+    # Sorular (question) için NLI devreye girmez, LLM doğrudan cevaplar.
+    if intent == "claim":
+        print("-> NLI Çelişki Analizi Yapılıyor (Sadece İddia Modu)...")
+        max_contradiction = 0.0
+        max_entailment = 0.0
+        
+        for item in weighted_news_summary:
+            content = item.get("content", "")
+            scores = await get_nli_score(request_text, content)
+            if scores:
+                if scores.get("contradiction", 0) > max_contradiction:
+                    max_contradiction = scores.get("contradiction", 0)
+                if scores.get("entailment", 0) > max_entailment:
+                    max_entailment = scores.get("entailment", 0)
+
+        print(f"-> NLI Skorları - Çelişki: {max_contradiction:.2f}, Doğrulama: {max_entailment:.2f}")
+
+        # Python Algoritmik Karar
+        # BUG FIX: Doğruluk oranı daha yüksekse, çelişkiyi ezmesi gerekir!
+        if max_entailment > 0.70 and max_entailment >= max_contradiction:
+            precomputed_verdict = "DOĞRULANDI"
+            final_nli_score = max_entailment
+        elif max_contradiction > 0.65 and max_contradiction > max_entailment:
+            precomputed_verdict = "YALANLANDI"
+            final_nli_score = max_contradiction
+        elif max_entailment > 0.40 and max_contradiction > 0.40:
+            precomputed_verdict = "TARTIŞMALI"
+            final_nli_score = max(max_entailment, max_contradiction)
+        else:
+            precomputed_verdict = None  # Belirsizse LLM'e bırak
+            final_nli_score = max(max_contradiction, max_entailment)
+
+        if precomputed_verdict:
+            print(f"-> Sistem Kararı Kilitlendi: {precomputed_verdict}")
+        else:
+            print("-> NLI kesin karar veremedi, LLM devreye giriyor...")
+    else:
+        print(f"-> Intent '{intent}' - NLI atlanıyor, LLM doğrudan cevaplıyor.")
+
     unified_result = await llm_service.generate_unified_analysis_with_llm(
-        weighted_news_summary, intent, request_text, current_date
+        weighted_news_summary, intent, request_text, current_date,
+        precomputed_verdict=precomputed_verdict,
+        nli_score=final_nli_score
     )
-    verdict = unified_result.get("verdict", "KANIT YETERSİZ")
+    
+    # Eğer NLI kesin karar verdiyse onu kullan, yoksa LLM'inkini al
+    verdict = precomputed_verdict if precomputed_verdict else unified_result.get("verdict", "KANIT YETERSİZ")
     xai_explanation = unified_result.get("explanation", "Analiz yapılamadı.")
     llm_truth_score = unified_result.get("truth_score", 0.5)
     

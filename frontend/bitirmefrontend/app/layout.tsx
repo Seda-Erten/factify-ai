@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
-import { Plus_Jakarta_Sans, Inter } from 'next/font/google'
+import { Space_Grotesk, Inter } from 'next/font/google'
+import Navbar from '../components/Navbar'
 import './globals.css'
 
-const jakarta = Plus_Jakarta_Sans({
+const spaceGrotesk = Space_Grotesk({
     subsets: ['latin'],
     variable: '--font-display',
     display: 'swap',
@@ -15,8 +16,8 @@ const inter = Inter({
 })
 
 export const metadata: Metadata = {
-    title: 'FactCheck-AI | Yapay Zeka Destekli Haber Doğrulama',
-    description: '6 katmanlı yapay zeka analizi ile haberleri ve iddiaları doğrulayın.',
+    title: 'FactCheck-AI | Haber Doğrulama Platformu',
+    description: 'Yapay zeka destekli haber doğrulama ve analiz platformu.',
 }
 
 export default function RootLayout({
@@ -25,8 +26,15 @@ export default function RootLayout({
     children: React.ReactNode
 }) {
     return (
-        <html lang="tr" className={`${jakarta.variable} ${inter.variable}`}>
-            <body>{children}</body>
+        <html lang="tr" className={`${spaceGrotesk.variable} ${inter.variable}`}>
+            <head>
+                <link rel="preconnect" href="https://fonts.googleapis.com" />
+                <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+            </head>
+            <body>
+                <Navbar />
+                {children}
+            </body>
         </html>
     )
 }

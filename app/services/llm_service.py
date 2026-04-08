@@ -229,11 +229,14 @@ async def generate_unified_analysis_with_llm(
     similar_news_items: list,
     intent: str,
     user_query: str,
-    current_date: str
+    current_date: str,
+    precomputed_verdict: str = None,
+    nli_score: float = None
 ) -> dict:
     """
-    Verdict ve XAI üretimini TEK BİR çağrıda birleştirir.
-    Hız için en kritik fonksiyondur.
+    Verdict ve XAI üretimini yapar.
+    Hibrit Mimari: Eğer precomputed_verdict (Örn Python + NLI'dan gelen kesin karar) varsa
+    LLM sadece bu kararı insani bir dille açıklar, yeni bir karar vermez.
     """
     try:
         sources_summary = []
@@ -245,46 +248,78 @@ async def generate_unified_analysis_with_llm(
                 "tarih": n.get('published_at', 'Bilinmiyor')
             })
 
-        prompt = f"""Görevin: Bir haber uzmanı olarak aşağıdaki verileri analiz et, bir HÜKÜM ver ve doğal bir AÇIKLAMA yaz.
+        if precomputed_verdict:
+            prompt = f"""Sen deneyimli bir haber analisti ve gazeteci olarak görev yapıyorsun. Aşağıdaki iddia hakkında algoritmik bir karar verilmiştir. Senin görevin bu kararı samimi, sıcak ve profesyonel bir dille kullanıcıya açıklamak.
 
 BUGÜNÜN TARİHİ: {current_date}
-KULLANICI SORUSU: "{user_query}"
-NİYET: {intent}
+KULLANICININ İDDİASI: "{user_query}"
+VERİLEN KARAR: {precomputed_verdict}
 
-HABERLER:
+HABER KAYNAKLARI:
 {json.dumps(sources_summary, ensure_ascii=False)}
 
-TALİMATLAR:
-1. "Chain of Thought" (Zihinsel Süreç): Hüküm vermeden ÖNCE iddia edilen ile kaynaklardaki veriler arasında özne, eylem, YÖN (ileri/geri vb.), tarih ve sayı farklılıklarını adım adım analiz et. ("step_by_step_analysis" alanında bunu yap).
-2. TÜRKÇE ZAMAN KAVRAMLARI (ÖZEL KURAL):
-   - "İleri almak / Ertelenmek" = Tarihin daha geç bir güne atılmasıdır.
-   - "Öne almak / Geri almak / Erkene çekmek" = Tarihin daha erken bir güne alınmasıdır.
-   - Analizinde DİKKAT ET: Eğer haber "öne çekildi" diyorsa ve iddia "ileri alındı" diyorsa bu BÜYÜK BİR ZITLIKTIR ve asla desteklemez!
-3. Hüküm Şunlardan Biri Olmalı: DOĞRULANDI, YALANLANDI, KARMAŞIK, KANIT YETERSİZ.
-   - Sorgu bir bilgi sorusu olsa bile, eğer veriyle uyuşuyorsa "DOĞRULANDI" hükmünü ver.
-   - ÇELİŞKİ ANALİZİ (KRİTİK): İddiadaki "zaman", "yön" (örn: ileri/geri alındı) veya "sayı" belirten detaylar haberlerdeki verilerle zıtsa, tamamen YALANLANDI hükmü verilmeli.
-   - BİLGİ HİYERARŞİSİ (ZORUNLU): Ülke başkentleri, coğrafi konumlar ve temel bilimsel gerçekler gibi "Evrensel Gerçekler" (benchmarks) tartışmaya kapalıdır.
-4. Doğruluk Payı (truth_score): 0.0 ile 1.0 arasında bir değer ver. 
-   - İddia kesinlikle YANLIŞ veya verilerle çelişiyorsa: 0.0 - 0.05
-4. Açıklama Kuralları: 
-   - Bir uzman gibi öğretici ve ikna edici ol, meta-açıklamalara girme.
-   - Çıktında kaynakların ve tarihlerin adını (örn: 'Milliyet gazetesine göre') mutlaka geçir.
+YAZIM KURALLARI:
+1. "Sistemimiz", "algoritmamız", "NLI skoru" gibi teknik jargon KULLANMA. Sanki bir gazeteci arkadaşın sana sormuş gibi doğal anlat.
+2. Kararın nedenini somut verilerle açıkla. Örneğin: "Haberlere baktığımızda sınav öne çekilmiş, yani daha erken bir tarihe alınmış. Ancak senin iddian 'ileri alındı' diyor ki bu ertelenmek anlamına gelir. Dolayısıyla bu bilgi doğru değil."
+3. Kaynak isimlerini doğal bir şekilde kullan: "Hürriyet'in haberine göre..." veya "Milliyet ve Anadolu Ajansı'nın aktardığına göre..."
+4. Kısa ve öz yaz, 3-5 cümle yeterli. Uzun paragraflar yazma.
+5. Samimi ama profesyonel ol: "Baktığımızda...", "Mevcut haberlere göre..." gibi ifadeler kullan.
 
-Yanıtı SADECE şu JSON formatında ver (Önce analiz, SONRA Hüküm):
+Yanıtı SADECE şu JSON formatında ver:
 {{
-    "step_by_step_analysis": "Önce iddia (örn: sınav ileri alındı) ile kaynağı (örn: sınav öne çekildi) kıyasla. Zıtlık varsa belirt.",
+    "step_by_step_analysis": "Kısa analiz özeti",
+    "verdict": "{precomputed_verdict}",
+    "truth_score": {0.05 if precomputed_verdict == "YALANLANDI" else 0.95 if precomputed_verdict == "DOĞRULANDI" else 0.5},
+    "explanation": "Doğal, samimi ve profesyonel açıklama..."
+}}"""
+        else:
+            intent_instruction = ""
+            if intent == "question":
+                intent_instruction = f"""Kullanıcı bir SORU sordu: "{user_query}"
+
+ZORUNLU KURALLAR:
+1. Sana aşağıda HABER KAYNAKLARI verilmiş. Bunları satır satır oku.
+2. Bu haberlerdeki bilgileri kullanarak soruyu NET BİR ŞEKİLDE cevapla.
+3. Mutlaka en az 2 kaynak adı belirt (Örn: "Hürriyet'in haberine göre...", "Independent Türkçe'nin aktardığına göre...").
+4. "Kesin bilgiye ulaşamadım", "net bir sonuç yok" gibi kaçamak cevaplar KESINLIKLE YASAK.
+5. Haberlerde ne yazıyorsa onu söyle. Haberlerin çoğunluğu bir yöne işaret ediyorsa o yönde cevap ver.
+6. Hüküm: Soruyu cevaplayabildiysen DOĞRULANDI, haberlerde gerçekten hiç bilgi yoksa KANIT YETERSİZ."""
+            else:
+                intent_instruction = f"""Kullanıcı bir İDDİA sundu: "{user_query}"
+Haberlere dayanarak bu iddianın doğru mu yanlış mı olduğuna karar ver.
+Mutlaka en az 2 kaynak adı belirt.
+Hüküm Şunlardan Biri Olmalı: DOĞRULANDI, YALANLANDI, KARMAŞIK, KANIT YETERSİZ."""
+
+            prompt = f"""Sen deneyimli bir haber analisti ve gazeteci olarak görev yapıyorsun.
+
+BUGÜNÜN TARİHİ: {current_date}
+
+{intent_instruction}
+
+HABER KAYNAKLARI (BUNLARI MUTLAKA OKU VE KULLAN!):
+{json.dumps(sources_summary, ensure_ascii=False)}
+
+YAZIM KURALLARI:
+1. Samimi ama profesyonel bir dil kullan. "Sistemimiz" gibi robotik ifadeler YASAK.
+2. Haberlerdeki somut bilgileri ver: tarihler, isimler, olaylar.
+3. "Baktığımızda...", "X'in haberine göre..." gibi doğal ifadeler kullan.
+4. 3-6 cümle yaz. Çok kısa veya çok uzun olma.
+
+Yanıtı SADECE şu JSON formatında ver:
+{{
+    "step_by_step_analysis": "Kısa analiz",
     "verdict": "HÜKÜM",
     "truth_score": 0.0,
-    "explanation": "Detaylı ve mantıklı açıklama..."
+    "explanation": "Kaynaklara dayanan, somut ve doğal açıklama..."
 }}"""
 
         completion = await llm_client.chat.completions.create(
             model=LLM_MODEL_NAME,
             messages=[
-                {"role": "system", "content": "Sen dünyanın en prestijli haber doğrulama uzmanısın. Mantık hatalarına düşmezsin ve evrensel gerçekleri temel alırsın."},
+                {"role": "system", "content": "Sen samimi, dürüst ve bilgili bir haber analistisin. Sana verilen haberleri dikkatlice okur, somut bilgileri çıkarır ve insanlara anlaşılır bir dille aktarırsın. Asla kaçamak cevap vermezsin."},
                 {"role": "user", "content": prompt}
             ],
-            temperature=0.0,
+            temperature=0.3,
             max_tokens=800
         )
         
