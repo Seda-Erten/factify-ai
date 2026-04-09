@@ -1,11 +1,12 @@
 import type { Metadata } from 'next'
-import { Space_Grotesk, Inter } from 'next/font/google'
+import { Libre_Baskerville, Inter } from 'next/font/google'
 import Navbar from '../components/Navbar'
 import './globals.css'
 
-const spaceGrotesk = Space_Grotesk({
+const serif = Libre_Baskerville({
+    weight: ['400', '700'],
     subsets: ['latin'],
-    variable: '--font-display',
+    variable: '--font-serif',
     display: 'swap',
 })
 
@@ -16,8 +17,8 @@ const inter = Inter({
 })
 
 export const metadata: Metadata = {
-    title: 'FactCheck-AI | Haber Doğrulama Platformu',
-    description: 'Yapay zeka destekli haber doğrulama ve analiz platformu.',
+    title: 'FactCheck | Bağımsız Haber Analizi ve Doğrulama Merkezi',
+    description: 'Gazetecilik standartlarında, yapay zeka destekli profesyonel haber doğrulama platformu.',
 }
 
 export default function RootLayout({
@@ -26,12 +27,12 @@ export default function RootLayout({
     children: React.ReactNode
 }) {
     return (
-        <html lang="tr" className={`${spaceGrotesk.variable} ${inter.variable}`}>
+        <html lang="tr" className={`${serif.variable} ${inter.variable}`}>
             <head>
                 <link rel="preconnect" href="https://fonts.googleapis.com" />
                 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
             </head>
-            <body>
+            <body className="antialiased">
                 <Navbar />
                 {children}
             </body>

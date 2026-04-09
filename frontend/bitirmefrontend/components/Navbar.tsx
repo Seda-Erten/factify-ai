@@ -3,32 +3,27 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '../utils/supabase'
+import { motion, AnimatePresence } from 'framer-motion'
+import { Shield, User, LogOut, Menu, X, ChevronDown, BookOpen, Activity } from 'lucide-react'
 
-const ShieldIcon = () => (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-        <path d="M9 12l2 2 4-4" stroke="rgba(99,102,241,0.8)" />
-    </svg>
-)
+import { usePathname } from 'next/navigation'
 
 export default function Navbar() {
+    const pathname = usePathname()
     const [user, setUser] = useState<any>(null)
+    const [isScrolled, setIsScrolled] = useState(false)
+    const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+    const [isLoginModalOpen, setIsLoginModalOpen] = useState(false)
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+    
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [authLoading, setAuthLoading] = useState(false)
     const [authError, setAuthError] = useState<string | null>(null)
-    const [isDropdownOpen, setIsDropdownOpen] = useState(false)
 
-    const getUsername = (email: string) => {
-        if (!email) return 'Kullanıcı'
-        const parts = email.split('@')
-        return parts[0].charAt(0).toUpperCase() + parts[0].slice(1)
-    }
-
-    const getInitials = (email: string) => {
-        if (!email) return 'FC'
-        return email.substring(0, 2).toUpperCase()
-    }
+    // Adaptive Theme Logic
+    const isHomePage = pathname === '/'
+    const isDark = isHomePage && !isScrolled
 
     useEffect(() => {
         supabase.auth.getSession().then(({ data: { session } }) => {
@@ -37,157 +32,227 @@ export default function Navbar() {
         const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
             setUser(session?.user || null)
         })
-        return () => subscription.unsubscribe()
-    }, [])
-
-    useEffect(() => {
-        const handleScroll = () => {
-            const h = document.getElementById('header')
-            if (h) { window.scrollY > 50 ? h.classList.add('scrolled') : h.classList.remove('scrolled') }
-        }
+        const handleScroll = () => setIsScrolled(window.scrollY > 20)
         window.addEventListener('scroll', handleScroll)
-        return () => window.removeEventListener('scroll', handleScroll)
-    }, [])
-
-    const openLogin = () => { setAuthError(null); document.getElementById('loginModal')?.classList.add('active') }
-    const closeLogin = (e?: React.MouseEvent) => {
-        if (!e || (e.target as HTMLElement).id === 'loginModal') {
-            document.getElementById('loginModal')?.classList.remove('active')
-            setAuthError(null)
+        return () => {
+            subscription.unsubscribe()
+            window.removeEventListener('scroll', handleScroll)
         }
-    }
+    }, [])
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!email.trim() || !password.trim()) { setAuthError('Lütfen e-posta ve şifre girin.'); return }
         setAuthLoading(true); setAuthError(null)
         const { error } = await supabase.auth.signInWithPassword({ email, password })
         if (error) setAuthError(error.message)
-        else closeLogin()
+        else setIsLoginModalOpen(false)
         setAuthLoading(false)
     }
 
-    const handleRegister = async (e: React.FormEvent) => {
-        e.preventDefault()
-        if (!email.trim() || !password.trim()) { setAuthError('Lütfen e-posta ve şifre girin.'); return }
-        setAuthLoading(true); setAuthError(null)
-        const { error } = await supabase.auth.signUp({ email, password })
-        if (error) setAuthError(error.message)
-        else setAuthError('Kayıt başarılı! Lütfen giriş yapın.')
-        setAuthLoading(false)
-    }
-
-    const handleSignOut = async () => { await supabase.auth.signOut() }
+    const navLinks = [
+        { name: 'Ana Akış', href: '/' },
+        { name: 'Doğrulama Merkezi', href: '/verify' },
+        { name: 'Keşfet', href: '/explore' },
+    ]
 
     return (
         <>
-            <header className="header" id="header">
-                <Link href="/" className="logo">
-                    <div className="logo-icon"><ShieldIcon /></div>
-                    FactCheck<span>-AI</span>
-                </Link>
-                <nav className="nav-main">
-                    <Link href="/" className="nav-link">Ana Sayfa</Link>
-                    <Link href="/verify" className="nav-link">Doğrulama</Link>
-                    <Link href="/explore" className="nav-link">Keşfet</Link>
-                </nav>
-                <div className="header-actions">
-                    {user ? (
-                        <div style={{ position: 'relative' }}>
-                            <button
-                                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                                onBlur={() => setTimeout(() => setIsDropdownOpen(false), 200)}
-                                style={{
-                                    display: 'flex', alignItems: 'center', gap: '8px',
-                                    background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)',
-                                    padding: '5px 14px 5px 5px', borderRadius: '100px', cursor: 'pointer', color: '#F1F5F9',
-                                    transition: 'all 0.2s', fontFamily: 'var(--font)', fontSize: '0.8125rem'
-                                }}
-                                className="profile-btn"
-                            >
-                                <div style={{
-                                    width: '28px', height: '28px', borderRadius: '50%',
-                                    background: 'linear-gradient(135deg, #6366F1, #818CF8)',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    fontSize: '0.6875rem', fontWeight: 700
-                                }}>
-                                    {getInitials(user.email)}
-                                </div>
-                                <span style={{ fontWeight: 500 }}>{getUsername(user.email)}</span>
-                            </button>
+            <nav className={`fixed top-0 left-0 right-0 z-50 flex justify-center transition-all duration-500 py-6 ${isScrolled ? 'px-4' : 'px-0'}`}>
+                <motion.div 
+                    initial={{ y: -20, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    className={`flex items-center justify-between w-full max-w-[1240px] px-10 py-5 transition-all duration-500 
+                        ${isScrolled 
+                            ? 'bg-white/80 backdrop-blur-xl border border-slate-200 shadow-editorial md:rounded-full' 
+                            : 'bg-transparent'}`}
+                >
+                    {/* Logo - Adaptive */}
+                    <Link href="/" className="flex items-center gap-4 group">
+                        <div className={`p-2 rounded-sm transition-colors duration-500 ${isDark ? 'bg-white' : 'bg-[#0A192F]'}`}>
+                            <Shield className={`w-5 h-5 transition-colors duration-500 ${isDark ? 'text-[#0A192F]' : 'text-white'}`} />
+                        </div>
+                        <span className={`text-2xl font-bold tracking-tighter font-serif transition-colors duration-500 ${isDark ? 'text-white' : 'text-[#0A192F]'}`}>
+                            FactCheck<span className="text-[#D97706]">.</span>
+                        </span>
+                    </Link>
 
-                            {isDropdownOpen && (
-                                <div style={{
-                                    position: 'absolute', top: 'calc(100% + 8px)', right: 0,
-                                    background: 'rgba(17,22,35,0.95)', backdropFilter: 'blur(12px)',
-                                    border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px',
-                                    padding: '6px', minWidth: '180px',
-                                    boxShadow: '0 12px 40px rgba(0,0,0,0.6)', zIndex: 100,
-                                }}>
-                                    <div style={{ padding: '8px 10px', borderBottom: '1px solid rgba(255,255,255,0.04)', marginBottom: '4px' }}>
-                                        <div style={{ fontSize: '0.6875rem', color: '#475569' }}>Giriş yapıldı</div>
-                                        <div style={{ fontSize: '0.8125rem', color: '#F1F5F9', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email}</div>
+                    {/* Desktop Menu - Adaptive */}
+                    <div className="hidden md:flex items-center gap-4">
+                        {navLinks.map((link) => (
+                            <Link 
+                                key={link.name} 
+                                href={link.href}
+                                className={`px-5 py-2 text-[13px] font-bold transition-all tracking-widest uppercase 
+                                    ${isDark ? 'text-white/70 hover:text-white' : 'text-[#0A192F]/60 hover:text-[#D97706]'}`}
+                            >
+                                {link.name}
+                            </Link>
+                        ))}
+                    </div>
+
+                    {/* Actions - Adaptive */}
+                    <div className="flex items-center gap-8">
+                        {user ? (
+                            <div className="relative">
+                                <button 
+                                    onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                                    className={`flex items-center gap-4 p-1.5 transition-all border-l pl-8 ${isDark ? 'border-white/10' : 'border-slate-100'}`}
+                                >
+                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold uppercase italic transition-colors ${isDark ? 'bg-white text-[#0A192F]' : 'bg-[#0A192F] text-white'}`}>
+                                        {user.email?.substring(0, 1).toUpperCase()}
                                     </div>
-                                    <button onClick={handleSignOut} className="dropdown-item" style={{
-                                        width: '100%', textAlign: 'left', background: 'transparent', border: 'none',
-                                        color: '#EF4444', padding: '8px 10px', borderRadius: '8px', cursor: 'pointer',
-                                        fontSize: '0.8125rem', fontFamily: 'var(--font)'
-                                    }}>
-                                        Çıkış Yap
-                                    </button>
+                                    <span className={`text-[11px] font-bold hidden sm:inline uppercase tracking-[0.2em] ${isDark ? 'text-white' : 'text-[#0A192F]'}`}>
+                                        {user.email?.split('@')[0]}
+                                    </span>
+                                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isDropdownOpen ? 'rotate-180' : ''} ${isDark ? 'text-white/40' : 'text-slate-400'}`} />
+                                </button>
+                                
+                                <AnimatePresence>
+                                    {isDropdownOpen && (
+                                        <motion.div 
+                                            initial={{ opacity: 0, y: 10 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            exit={{ opacity: 0, y: 10 }}
+                                            className="absolute right-0 mt-6 w-64 bg-white border border-slate-100 p-2 shadow-2xl rounded-sm"
+                                        >
+                                            <div className="px-5 py-4 border-b border-slate-50 mb-1">
+                                                <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mb-1">Akredite Birim</p>
+                                                <p className="text-xs text-[#0A192F] truncate font-bold">{user.email}</p>
+                                            </div>
+                                            <button 
+                                                onClick={() => supabase.auth.signOut()}
+                                                className="w-full flex items-center gap-3 px-5 py-4 text-red-600 hover:bg-red-50 transition-colors text-[10px] font-bold uppercase tracking-widest"
+                                            >
+                                                <LogOut className="w-4 h-4" /> Güvenli Çıkış
+                                            </button>
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+                            </div>
+                        ) : (
+                            <div className="flex items-center gap-8">
+                                <button 
+                                    onClick={() => setIsLoginModalOpen(true)}
+                                    className={`hidden md:block text-[11px] font-bold tracking-widest uppercase transition-colors 
+                                        ${isDark ? 'text-white/60 hover:text-white' : 'text-[#0A192F]/60 hover:text-[#D97706]'}`}
+                                >
+                                    Login
+                                </button>
+                                <button 
+                                    onClick={() => setIsLoginModalOpen(true)}
+                                    className={`px-10 py-3.5 text-[11px] font-bold tracking-[0.3em] uppercase transition-all shadow-lg hover:scale-105 active:scale-95
+                                        ${isDark ? 'bg-white text-[#0A192F] hover:bg-[#D97706] hover:text-white' : 'bg-[#0A192F] text-white hover:bg-[#D97706]'}`}
+                                >
+                                    Get Started
+                                </button>
+                            </div>
+                        )}
+                        
+                        <button 
+                            className={`md:hidden p-2 transition-colors ${isDark ? 'text-white' : 'text-[#0A192F]'}`}
+                            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                        >
+                            {isMobileMenuOpen ? <X /> : <Menu />}
+                        </button>
+                    </div>
+                </motion.div>
+            </nav>
+
+            {/* Mobile Menu */}
+            <AnimatePresence>
+                {isMobileMenuOpen && (
+                    <motion.div 
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-40 bg-white md:hidden flex flex-col items-center justify-center gap-8"
+                    >
+                        {navLinks.map((link) => (
+                            <Link 
+                                key={link.name} 
+                                href={link.href}
+                                onClick={() => setIsMobileMenuOpen(false)}
+                                className="text-4xl font-bold font-serif text-[#09090B] hover:text-[#D97706]"
+                            >
+                                {link.name}
+                            </Link>
+                        ))}
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            {/* Login Modal - Editorial Style */}
+            <AnimatePresence>
+                {isLoginModalOpen && (
+                    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+                        <motion.div 
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="absolute inset-0 bg-[#09090B]/60 backdrop-blur-sm"
+                            onClick={() => setIsLoginModalOpen(false)}
+                        />
+                        <motion.div 
+                            initial={{ scale: 0.98, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.98, opacity: 0 }}
+                            className="relative w-full max-w-[400px] bg-white border border-slate-200 p-12 shadow-editorial text-center"
+                        >
+                            <button 
+                                className="absolute top-6 right-6 p-2 text-slate-300 hover:text-red-700"
+                                onClick={() => setIsLoginModalOpen(false)}
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                            
+                            <div className="mb-10">
+                                <div className="inline-flex p-4 bg-slate-50 border border-slate-100 rounded-sm mb-6">
+                                    <Shield className="w-8 h-8 text-[#09090B]" />
+                                </div>
+                                <h2 className="text-3xl font-bold font-serif text-[#09090B] mb-2">Akreditasyon</h2>
+                                <p className="text-slate-400 text-[10px] font-bold uppercase tracking-[0.2em] italic">Bağımsız Haber Analizi Yetkilendirmesi</p>
+                            </div>
+
+                            {authError && (
+                                <div className="mb-6 p-3 bg-red-50 border-l-4 border-red-700 text-red-700 text-[10px] font-bold text-left uppercase tracking-tighter">
+                                    Hata: {authError}
                                 </div>
                             )}
-                        </div>
-                    ) : (
-                        <>
-                            <button className="btn-ghost" onClick={openLogin}>Giriş Yap</button>
-                            <button className="btn-primary" onClick={openLogin}>Başla</button>
-                        </>
-                    )}
-                </div>
-            </header>
 
-            {/* Login Modal */}
-            <div className="modal-overlay" id="loginModal" onClick={closeLogin}>
-                <div className="modal-box">
-                    <button className="modal-close" type="button" onClick={() => closeLogin()}>✕</button>
-                    <div className="modal-header">
-                        <h2>Hoş Geldiniz</h2>
-                        <p>Devam etmek için giriş yapın</p>
+                            <div className="space-y-4 text-left">
+                                <div>
+                                    <label className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 block">Resmi E-posta Adresi</label>
+                                    <input 
+                                        type="email" 
+                                        className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-none text-[#09090B] outline-none focus:border-[#D97706] transition-all text-sm font-bold placeholder:text-slate-400"
+                                        placeholder="ornek@haber.com"
+                                        value={email}
+                                        onChange={e => setEmail(e.target.value)}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 block">Şifreleme</label>
+                                    <input 
+                                        type="password" 
+                                        className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-none text-[#09090B] outline-none focus:border-[#D97706] transition-all text-sm font-bold placeholder:text-slate-400"
+                                        placeholder="••••••••"
+                                        value={password}
+                                        onChange={e => setPassword(e.target.value)}
+                                    />
+                                </div>
+                            </div>
+
+                            <button 
+                                onClick={handleLogin}
+                                disabled={authLoading}
+                                className="w-full mt-10 py-5 bg-[#09090B] hover:bg-[#D97706] disabled:opacity-50 text-white text-xs font-bold tracking-[0.4em] uppercase transition-all shadow-md"
+                            >
+                                {authLoading ? 'Veritabanı Sorgulanıyor...' : 'Sisteme Bağlan'}
+                            </button>
+                        </motion.div>
                     </div>
-
-                    {authError && <div style={{ background: 'rgba(239,68,68,0.08)', color: '#FCA5A5', padding: '8px 12px', borderRadius: '8px', marginBottom: '1rem', fontSize: '0.8125rem', textAlign: 'center', border: '1px solid rgba(239,68,68,0.15)' }}>{authError}</div>}
-
-                    <div className="form-group">
-                        <label>E-posta</label>
-                        <input type="email" className="form-input" placeholder="E-posta adresiniz" value={email} onChange={e => setEmail(e.target.value)} />
-                    </div>
-                    <div className="form-group">
-                        <label>Şifre</label>
-                        <input type="password" className="form-input" placeholder="Şifreniz" value={password} onChange={e => setPassword(e.target.value)} />
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '8px', marginTop: '1rem' }}>
-                        <button type="button" className="login-btn" style={{ flex: 1 }} onClick={handleLogin} disabled={authLoading}>
-                            {authLoading ? 'İşleniyor...' : 'Giriş Yap'}
-                        </button>
-                        <button type="button" className="btn-ghost" style={{ flex: 1, border: '1px solid rgba(255,255,255,0.08)' }} onClick={handleRegister} disabled={authLoading}>
-                            Kayıt Ol
-                        </button>
-                    </div>
-
-                    <div className="modal-divider">veya</div>
-                    <div className="social-login">
-                        <button className="social-btn">G</button>
-                        <button className="social-btn">f</button>
-                    </div>
-                </div>
-            </div>
-
-            <style jsx>{`
-                .profile-btn:hover { background: rgba(255,255,255,0.08) !important; }
-                .dropdown-item:hover { background: rgba(255,255,255,0.04) !important; }
-            `}</style>
+                )}
+            </AnimatePresence>
         </>
     )
 }

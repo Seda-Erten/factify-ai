@@ -1,198 +1,419 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import React, { useEffect, useRef } from 'react'
 import * as THREE from 'three'
+
+/* ── City database ── */
+export interface CityData {
+    name: string; country: string; claim: string
+    verdict: 'DOĞRULANDI' | 'YANILTICI' | 'İNCELENİYOR'
+    source: string; time: string; lat: number; lon: number
+}
+
+export const CITIES: CityData[] = [
+    { name: 'Londra',     country: 'Birleşik Krallık', lat:  51.5, lon:  -0.1, verdict: 'DOĞRULANDI',  claim: 'Hükümet ekonomi açıklaması bağımsız kaynaklarca doğrulandı.',       source: 'BBC / Reuters',    time: '06:14' },
+    { name: 'New York',   country: 'ABD',              lat:  40.7, lon: -74.0, verdict: 'YANILTICI',   claim: 'İşsizlik istatistiklerinde sistematik veri tahrifi tespit edildi.',  source: 'AP Factcheck',     time: '04:52' },
+    { name: 'İstanbul',   country: 'Türkiye',          lat:  41.0, lon:  28.9, verdict: 'İNCELENİYOR', claim: 'Ekonomi politikası iddiası çapraz kaynak analizinde.',              source: 'FactCheck TR',     time: '07:30' },
+    { name: 'Tokyo',      country: 'Japonya',          lat:  35.7, lon: 139.7, verdict: 'DOĞRULANDI',  claim: 'Teknoloji yatırım raporu NHK ve AFP tarafından onaylandı.',         source: 'NHK / AFP',        time: '03:19' },
+    { name: 'Paris',      country: 'Fransa',           lat:  48.8, lon:   2.3, verdict: 'YANILTICI',   claim: 'Yayımlanan iklim raporu seçici veri kullanımıyla çarpıtılmış.',     source: 'Le Monde',         time: '05:08' },
+    { name: 'Singapur',   country: 'Singapur',         lat:   1.3, lon: 103.8, verdict: 'DOĞRULANDI',  claim: 'Sağlık politikası verileri WHO tarafından doğrulandı.',             source: 'Reuters / WHO',    time: '02:44' },
+    { name: 'Cape Town',  country: 'Güney Afrika',     lat: -33.9, lon:  18.4, verdict: 'İNCELENİYOR', claim: 'Siyasi açıklama kaynak belirsizliği nedeniyle sorgulanıyor.',        source: 'FactCheck Africa', time: '08:01' },
+    { name: 'Moskova',    country: 'Rusya',            lat:  55.7, lon:  37.6, verdict: 'YANILTICI',   claim: 'Devlet medyası haberi bağımsız doğrulamada yanlış çıktı.',          source: 'Reuters',          time: '01:33' },
+    { name: 'Meksiko',    country: 'Meksika',          lat:  19.4, lon: -99.1, verdict: 'İNCELENİYOR', claim: 'GSYİH büyüme istatistikleri doğrulama kuyruğunda.',                 source: 'AP',               time: '09:12' },
+    { name: 'São Paulo',  country: 'Brezilya',         lat: -23.5, lon: -46.6, verdict: 'DOĞRULANDI',  claim: 'Amazon ormansızlaşma raporu Nature dergisinde doğrulandı.',         source: 'Nature / AFP',     time: '04:22' },
+    { name: 'Şangay',     country: 'Çin',              lat:  31.2, lon: 121.5, verdict: 'YANILTICI',   claim: 'Ticaret dengesi verisi gerçek rakamlarla çelişiyor.',                source: 'WSJ',              time: '00:47' },
+    { name: 'Yeni Delhi', country: 'Hindistan',        lat:  28.6, lon:  77.2, verdict: 'İNCELENİYOR', claim: 'Hükümet nüfus projeksiyonu bağımsız analizde sorgulanıyor.',        source: 'FactCheck India',  time: '06:55' },
+    
+    // YENİ EKLENEN ŞEHİRLER (AĞ YOĞUNLUĞU İÇİN)
+    { name: 'Berlin',     country: 'Almanya',          lat:  52.5, lon:  13.4, verdict: 'DOĞRULANDI',  claim: 'Sanayi üretim endeksi Avrupa Merkez Bankası verileriyle eşleşti.',    source: 'DW News',          time: '09:44' },
+    { name: 'Sidney',     country: 'Avustralya',       lat: -33.8, lon: 151.2, verdict: 'YANILTICI',   claim: 'İklim anlaşması karbon salınım iddiaları asılsız çıktı.',             source: 'ABC Verify',       time: '02:11' },
+    { name: 'Dubai',      country: 'BAE',              lat:  25.2, lon:  55.3, verdict: 'İNCELENİYOR', claim: 'Enerji ticareti hacim raporu doğrulama kuyruğunda.',                  source: 'Al Jazeera',       time: '08:50' },
+    { name: 'Buenos Aires',country: 'Arjantin',        lat: -34.6, lon: -58.4, verdict: 'DOĞRULANDI',  claim: 'Enflasyon yavaşlama verisi bağımsız enstitülerce onaylandı.',         source: 'Télam FactCheck',  time: '15:15' },
+    { name: 'Seul',       country: 'Güney Kore',       lat:  37.5, lon: 126.9, verdict: 'İNCELENİYOR', claim: 'Yarı iletken ihracat projeksiyonlarında veri uyuşmazlığı tespiti.',     source: 'Yonhap Check',     time: '05:30' },
+    { name: 'Johannesburg',country: 'Güney Afrika',    lat: -26.2, lon:  28.0, verdict: 'YANILTICI',   claim: 'Bölgesel madencilik üretim iddiaları abartılı bulunmuştur.',          source: 'Africa Check',     time: '11:22' },
+    { name: 'Toronto',    country: 'Kanada',           lat:  43.7, lon: -79.4, verdict: 'DOĞRULANDI',  claim: 'Federal istihdam verilerindeki revizyon tutarlı.',                    source: 'CBC / Reuters',    time: '10:05' },
+    { name: 'Mumbai',     country: 'Hindistan',        lat:  19.0, lon:  72.8, verdict: 'İNCELENİYOR', claim: 'Borsa manipülasyonu iddiası sistem loglarıyla analiz ediliyor.',      source: 'FactCheck IN',     time: '13:40' },
+    { name: 'Roma',       country: 'İtalya',           lat:  41.9, lon:  12.5, verdict: 'DOĞRULANDI',  claim: 'Uluslararası turizm gelirleri açıklaması doğrulandı.',                source: 'ANSA Data',        time: '10:10' },
+    { name: 'Lagos',      country: 'Nijerya',          lat:   6.5, lon:   3.3, verdict: 'YANILTICI',   claim: 'Seçim süreci dijital dezenformasyon analizi sonuçları sahte.',        source: 'Dubawa',           time: '07:55' },
+    { name: 'Riyad',      country: 'Suudi Arabistan',  lat:  24.7, lon:  46.7, verdict: 'DOĞRULANDI',  claim: 'Mega proje yatırım kalemleri bağımsız denetimden geçti.',             source: 'Arab News Check',  time: '14:20' },
+]
+
+const VERDICT_COLOR: Record<string, number> = {
+    'DOĞRULANDI':  0x4ade80,
+    'YANILTICI':   0xf87171,
+    'İNCELENİYOR': 0xfbbf24,
+}
+
+function latLonToVec3(lat: number, lon: number, r: number): THREE.Vector3 {
+    const phi   = (90 - lat)  * (Math.PI / 180)
+    const theta = (lon + 180) * (Math.PI / 180)
+    return new THREE.Vector3(
+        -r * Math.sin(phi) * Math.cos(theta),
+         r * Math.cos(phi),
+         r * Math.sin(phi) * Math.sin(theta)
+    )
+}
 
 export default function HeroScene() {
     const containerRef = useRef<HTMLDivElement>(null)
 
     useEffect(() => {
         if (!containerRef.current) return
-        const container = containerRef.current
+        const W = containerRef.current.clientWidth  || window.innerWidth
+        const H = containerRef.current.clientHeight || window.innerHeight
 
-        const scene = new THREE.Scene()
-        const camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 0.1, 1000)
-        camera.position.z = 3.5
-
-        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true })
-        renderer.setSize(container.clientWidth, container.clientHeight)
+        /* ── Renderer ── */
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+        renderer.setSize(W, H)
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-        container.appendChild(renderer.domElement)
+        // Use neutral tone mapping so texture colors appear as-is
+        renderer.toneMapping = THREE.ACESFilmicToneMapping
+        renderer.toneMappingExposure = 1.6
+        containerRef.current.appendChild(renderer.domElement)
 
-        // --- Globe wireframe ---
-        const globeGeo = new THREE.IcosahedronGeometry(1.6, 3)
-        const globeMat = new THREE.MeshBasicMaterial({
-            color: 0x6366F1,
-            wireframe: true,
-            transparent: true,
-            opacity: 0.08,
+        /* ── Scene & Camera ── */
+        const scene  = new THREE.Scene()
+        const camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 5000)
+        // Kamera ekranın merkezine (0, 0, 0) baksın ki objeleri sağa kaydırdığımızda gerçekten ekranın sağında kalsınlar.
+        camera.position.set(0, 0, 520)
+        camera.lookAt(60, 0, 0) 
+
+        /* ── Lighting — tuned for NASA Blue Marble texture ── */
+        // Ambient: slight blue-space ambient so dark side looks alive
+        scene.add(new THREE.AmbientLight(0x1a2a4a, 1.4))
+
+        // Main sun — strong & warm
+        const sun = new THREE.DirectionalLight(0xfff5e0, 4.5)
+        sun.position.set(-280, 80, 340)
+        scene.add(sun)
+
+        // Soft blue back fill (Earth-shine)
+        const back = new THREE.DirectionalLight(0x3366aa, 0.35)
+        back.position.set(300, -80, -200)
+        scene.add(back)
+
+        /* ── Stars ── */
+        const sp = new Float32Array(4000 * 3)
+        for (let i = 0; i < sp.length; i++) sp[i] = (Math.random() - 0.5) * 8000
+        const sg = new THREE.BufferGeometry()
+        sg.setAttribute('position', new THREE.BufferAttribute(sp, 3))
+        scene.add(new THREE.Points(sg, new THREE.PointsMaterial({
+            color: 0xffffff, size: 0.45, transparent: true, opacity: 0.7, sizeAttenuation: true
+        })))
+
+        /* ── Earth group ── */
+        const earthGroup = new THREE.Group()
+        // Grubu çok daha sağa kaydır
+        earthGroup.position.x = 250
+        scene.add(earthGroup)
+
+        const RADIUS = 140
+        const loader = new THREE.TextureLoader()
+
+        /* ── Earth — real NASA texture ── */
+        // Use locally served texture (downloaded to public/textures/)
+        const earthTex = loader.load('/textures/earth.jpg', (tex) => {
+            tex.colorSpace = THREE.SRGBColorSpace
+            tex.anisotropy = renderer.capabilities.getMaxAnisotropy()
         })
-        const globe = new THREE.Mesh(globeGeo, globeMat)
-        scene.add(globe)
+        earthTex.colorSpace = THREE.SRGBColorSpace
 
-        // Inner glow sphere
-        const innerGeo = new THREE.IcosahedronGeometry(1.58, 2)
-        const innerMat = new THREE.MeshBasicMaterial({
-            color: 0x22D3EE,
-            wireframe: true,
-            transparent: true,
-            opacity: 0.03,
+        // MeshStandardMaterial gives more physically correct look
+        const earthMat = new THREE.MeshStandardMaterial({
+            map:         earthTex,
+            roughness:   0.75,
+            metalness:   0.08,
+            emissive:    new THREE.Color(0x0a1530),  // subtle blue glow on dark side
+            emissiveIntensity: 0.22,
         })
-        const inner = new THREE.Mesh(innerGeo, innerMat)
-        scene.add(inner)
+        const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(RADIUS, 96, 96), earthMat)
+        earthGroup.add(earthMesh)
 
-        // --- Particles (nodes on globe) ---
-        const nodeCount = 80
-        const nodePositions = new Float32Array(nodeCount * 3)
-        const nodeColors = new Float32Array(nodeCount * 3)
-        const radius = 1.62
+        /* ── Clouds ── */
+        const cloudTex = loader.load('/textures/clouds.png')
+        cloudTex.colorSpace = THREE.SRGBColorSpace
+        const cloudMat = new THREE.MeshStandardMaterial({
+            alphaMap:    cloudTex,
+            transparent: true,
+            opacity:     0.05,
+            roughness:   1.0,
+            metalness:   0.0,
+            depthWrite:  false,
+        })
+        const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(RADIUS + 2.2, 72, 72), cloudMat)
+        earthGroup.add(cloudMesh)
 
-        for (let i = 0; i < nodeCount; i++) {
-            const theta = Math.random() * Math.PI * 2
-            const phi = Math.acos(2 * Math.random() - 1)
-            nodePositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta)
-            nodePositions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta)
-            nodePositions[i * 3 + 2] = radius * Math.cos(phi)
+        /* ── Atmosphere glow ── */
+        earthGroup.add(new THREE.Mesh(
+            new THREE.SphereGeometry(RADIUS + 10, 64, 64),
+            new THREE.ShaderMaterial({
+                vertexShader:   `varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+                fragmentShader: `varying vec3 vN;void main(){float i=pow(.72-dot(vN,vec3(0.,0.,1.)),3.5);gl_FragColor=vec4(.25,.55,1.,1.)*i*.65;}`,
+                blending: THREE.AdditiveBlending, side: THREE.FrontSide, transparent: true, depthWrite: false,
+            })
+        ))
+        // Outer rim halo
+        earthGroup.add(new THREE.Mesh(
+            new THREE.SphereGeometry(RADIUS + 22, 64, 64),
+            new THREE.ShaderMaterial({
+                vertexShader:   `varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+                fragmentShader: `varying vec3 vN;void main(){float i=pow(.50-dot(vN,vec3(0.,0.,1.)),4.5);gl_FragColor=vec4(.1,.3,.8,1.)*i*.4;}`,
+                blending: THREE.AdditiveBlending, side: THREE.BackSide, transparent: true, depthWrite: false,
+            })
+        ))
 
-            // Random color between indigo and cyan
-            const t = Math.random()
-            nodeColors[i * 3] = 0.39 * (1 - t) + 0.13 * t     // R
-            nodeColors[i * 3 + 1] = 0.4 * (1 - t) + 0.83 * t  // G
-            nodeColors[i * 3 + 2] = 0.95 * (1 - t) + 0.93 * t  // B
+        /* ─────────────────────────────────────────────
+           City Markers — professional intelligence style
+        ───────────────────────────────────────────── */
+        interface MarkerSet { inner: THREE.Mesh; ringStatic: THREE.Mesh; ringPulse: THREE.Mesh; beacon: THREE.Mesh; idx: number }
+        const markers: MarkerSet[] = []
+
+        CITIES.forEach((city, idx) => {
+            const pos    = latLonToVec3(city.lat, city.lon, RADIUS + 1.5)
+            const normal = pos.clone().normalize()
+            const col    = VERDICT_COLOR[city.verdict]
+
+            // Bright glowing dot
+            const inner = new THREE.Mesh(
+                new THREE.SphereGeometry(1.9, 12, 12),
+                new THREE.MeshBasicMaterial({ color: col })
+            )
+            inner.position.copy(pos)
+            inner.userData = { cityIdx: idx }
+            earthGroup.add(inner)
+
+            // Static sharp ring
+            const ringStatic = new THREE.Mesh(
+                new THREE.RingGeometry(3.2, 4.0, 32),
+                new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })
+            )
+            ringStatic.position.copy(pos)
+            ringStatic.lookAt(pos.clone().add(normal))
+            earthGroup.add(ringStatic)
+
+            // Animated pulsing outer ring
+            const ringPulse = new THREE.Mesh(
+                new THREE.RingGeometry(5.5, 6.5, 32),
+                new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+            )
+            ringPulse.position.copy(pos)
+            ringPulse.lookAt(pos.clone().add(normal))
+            earthGroup.add(ringPulse)
+
+            // Vertical beacon light pillar
+            const beaconGeo = new THREE.CylinderGeometry(0.1, 1.5, 14, 16)
+            beaconGeo.translate(0, 7, 0) // Shift origin to base
+            const beaconMat = new THREE.MeshBasicMaterial({
+                color: col, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+            })
+            const beacon = new THREE.Mesh(beaconGeo, beaconMat)
+            beacon.position.copy(pos)
+            beacon.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal)
+            earthGroup.add(beacon)
+
+            markers.push({ inner, ringStatic, ringPulse, beacon, idx })
+        })
+
+        /* ── Arc connections & data traffic ── */
+        interface ArcData { curve: THREE.QuadraticBezierCurve3; traffic: THREE.Mesh; t: number; speed: number }
+        const arcItems: ArcData[] = []
+        // ÇOK DAHA FAZLA BAĞLANTI (AĞ YOĞUNLUĞU İÇİN)
+        const arcs: [number, number][] = [
+            // Ana hatlar
+            [0,1],[0,4],[1,2],[2,3],[3,5],[4,7],[6,2],[11,2],[8,1],[9,10],
+            // Yeni eklentilerle yoğunluk
+            [1, 18], [0, 12], [12, 7], [16, 3], [5, 13], [14, 11], [15, 6], [17, 14],
+            [19, 11], [2, 20], [20, 12], [21, 6], [22, 14], [22, 2], [13, 5], [18, 8],
+            [4, 20], [10, 3], [1, 9], [9, 15], [0, 2], [1, 15], [7, 10], [16, 5]
+        ]
+
+        arcs.forEach(([a, b]) => {
+            const va  = latLonToVec3(CITIES[a].lat, CITIES[a].lon, RADIUS)
+            const vb  = latLonToVec3(CITIES[b].lat, CITIES[b].lon, RADIUS)
+            const mid = va.clone().add(vb).multiplyScalar(0.5)
+            mid.normalize().multiplyScalar(RADIUS + va.distanceTo(vb) * 0.42)
+            
+            const curve = new THREE.QuadraticBezierCurve3(va, mid, vb)
+            earthGroup.add(new THREE.Line(
+                new THREE.BufferGeometry().setFromPoints(curve.getPoints(64)),
+                new THREE.LineBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.15 })
+            ))
+
+            // Travelling traffic particle
+            const traffic = new THREE.Mesh(
+                new THREE.SphereGeometry(0.7, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending })
+            )
+            earthGroup.add(traffic)
+            arcItems.push({
+                curve, traffic, t: Math.random(), speed: 0.0015 + Math.random() * 0.002
+            })
+        })
+
+        /* ── Satellite ── */
+        const satellite = new THREE.Mesh(
+            new THREE.SphereGeometry(2.2, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0x93c5fd })
+        )
+        earthGroup.add(satellite)
+
+        /* ─────────────────────────────────────────────
+           Drag-to-rotate — mouse / momentum
+        ───────────────────────────────────────────── */
+        let isDragging = false, dragDist = 0
+        let prevX = 0, prevY = 0
+        let rotY = 0.4, rotX = 0.05
+        let velX = 0, velY = 0
+
+        const onMouseDown = (e: MouseEvent) => {
+            isDragging = true; dragDist = 0
+            prevX = e.clientX; prevY = e.clientY
+            renderer.domElement.style.cursor = 'grabbing'
+        }
+        const onDrag = (e: MouseEvent) => {
+            if (!isDragging) return
+            const dx = e.clientX - prevX, dy = e.clientY - prevY
+            dragDist += Math.abs(dx) + Math.abs(dy)
+            velX = dx * 0.0055; velY = dy * 0.0038
+            rotY += velX; rotX += velY
+            rotX = Math.max(-Math.PI * 0.40, Math.min(Math.PI * 0.40, rotX))
+            prevX = e.clientX; prevY = e.clientY
+        }
+        const onMouseUp = () => {
+            isDragging = false
+            renderer.domElement.style.cursor = 'grab'
         }
 
-        const nodeGeo = new THREE.BufferGeometry()
-        nodeGeo.setAttribute('position', new THREE.BufferAttribute(nodePositions, 3))
-        nodeGeo.setAttribute('color', new THREE.BufferAttribute(nodeColors, 3))
+        /* ── Raycaster ── */
+        const raycaster = new THREE.Raycaster()
+        const mouse2 = new THREE.Vector2(-999, -999)
+        let hoveredIdx = -1
 
-        const nodeMat = new THREE.PointsMaterial({
-            size: 0.04,
-            vertexColors: true,
-            transparent: true,
-            opacity: 0.9,
-            sizeAttenuation: true,
-        })
-        const nodes = new THREE.Points(nodeGeo, nodeMat)
-        scene.add(nodes)
-
-        // --- Connection lines between nearby nodes ---
-        const linePosArr: number[] = []
-        const lineColArr: number[] = []
-        const threshold = 1.0
-
-        for (let i = 0; i < nodeCount; i++) {
-            for (let j = i + 1; j < nodeCount; j++) {
-                const dx = nodePositions[i * 3] - nodePositions[j * 3]
-                const dy = nodePositions[i * 3 + 1] - nodePositions[j * 3 + 1]
-                const dz = nodePositions[i * 3 + 2] - nodePositions[j * 3 + 2]
-                const dist = Math.sqrt(dx * dx + dy * dy + dz * dz)
-                if (dist < threshold) {
-                    linePosArr.push(
-                        nodePositions[i * 3], nodePositions[i * 3 + 1], nodePositions[i * 3 + 2],
-                        nodePositions[j * 3], nodePositions[j * 3 + 1], nodePositions[j * 3 + 2]
-                    )
-                    // Gradient from indigo to cyan
-                    lineColArr.push(0.39, 0.4, 0.95, 0.13, 0.83, 0.93)
-                }
+        const toMouse = (e: MouseEvent) => {
+            const rect = containerRef.current!.getBoundingClientRect()
+            mouse2.x =  ((e.clientX - rect.left) / rect.width)  * 2 - 1
+            mouse2.y = -((e.clientY - rect.top)  / rect.height) * 2 + 1
+        }
+        const onHover = (e: MouseEvent) => {
+            toMouse(e)
+            raycaster.setFromCamera(mouse2, camera)
+            const hits = raycaster.intersectObjects(markers.map(m => m.inner))
+            if (hits.length > 0) {
+                hoveredIdx = (hits[0].object as THREE.Mesh).userData.cityIdx as number
+                if (!isDragging) renderer.domElement.style.cursor = 'pointer'
+            } else {
+                hoveredIdx = -1
+                if (!isDragging) renderer.domElement.style.cursor = 'grab'
+            }
+        }
+        const onClick = (e: MouseEvent) => {
+            if (dragDist > 5) return
+            toMouse(e)
+            raycaster.setFromCamera(mouse2, camera)
+            const hits = raycaster.intersectObjects(markers.map(m => m.inner))
+            if (hits.length > 0) {
+                const idx = (hits[0].object as THREE.Mesh).userData.cityIdx as number
+                window.dispatchEvent(new CustomEvent('globeCityClick', {
+                    detail: { city: CITIES[idx], x: e.clientX, y: e.clientY }
+                }))
             }
         }
 
-        const lineGeo = new THREE.BufferGeometry()
-        lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePosArr, 3))
-        lineGeo.setAttribute('color', new THREE.Float32BufferAttribute(lineColArr, 3))
-        const lineMat = new THREE.LineBasicMaterial({
-            vertexColors: true,
-            transparent: true,
-            opacity: 0.15,
-        })
-        const lines = new THREE.LineSegments(lineGeo, lineMat)
-        scene.add(lines)
+        renderer.domElement.addEventListener('mousemove', onHover)
+        renderer.domElement.addEventListener('mousedown', onMouseDown)
+        renderer.domElement.addEventListener('click', onClick)
+        window.addEventListener('mousemove', onDrag)
+        window.addEventListener('mouseup', onMouseUp)
+        renderer.domElement.style.cursor = 'grab'
 
-        // --- Floating dust particles ---
-        const dustCount = 400
-        const dustPos = new Float32Array(dustCount * 3)
-        for (let i = 0; i < dustCount; i++) {
-            dustPos[i * 3] = (Math.random() - 0.5) * 12
-            dustPos[i * 3 + 1] = (Math.random() - 0.5) * 8
-            dustPos[i * 3 + 2] = (Math.random() - 0.5) * 8
-        }
-        const dustGeo = new THREE.BufferGeometry()
-        dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3))
-        const dustMat = new THREE.PointsMaterial({
-            color: 0x818CF8,
-            size: 0.012,
-            transparent: true,
-            opacity: 0.4,
-            sizeAttenuation: true,
-        })
-        const dust = new THREE.Points(dustGeo, dustMat)
-        scene.add(dust)
-
-        // --- Mouse tracking ---
-        let mouseX = 0, mouseY = 0
-        let targetRotX = 0, targetRotY = 0
-        const handleMouseMove = (e: MouseEvent) => {
-            mouseX = (e.clientX / window.innerWidth - 0.5) * 2
-            mouseY = (e.clientY / window.innerHeight - 0.5) * 2
-        }
-        window.addEventListener('mousemove', handleMouseMove)
-
-        // --- Animation loop ---
-        let animId: number
-        let time = 0
+        /* ── Animation loop ── */
+        let animId: number, t = 0
         const animate = () => {
             animId = requestAnimationFrame(animate)
-            time += 0.005
+            t += 0.004
 
-            // Smooth follow mouse
-            targetRotY += (mouseX * 0.3 - targetRotY) * 0.02
-            targetRotX += (-mouseY * 0.15 - targetRotX) * 0.02
+            // Globe rotation: drag + momentum + auto-rotate
+            if (!isDragging) {
+                velX *= 0.93
+                velY *= 0.93
+                rotY += 0.00075 + velX
+                rotX += velY
+                rotX = Math.max(-Math.PI * 0.4, Math.min(Math.PI * 0.4, rotX))
+            }
+            earthGroup.rotation.y = rotY
+            earthGroup.rotation.x = rotX
 
-            globe.rotation.y = time * 0.15 + targetRotY
-            globe.rotation.x = targetRotX
-            inner.rotation.y = -time * 0.1 + targetRotY
-            inner.rotation.x = targetRotX + 0.1
-            nodes.rotation.y = time * 0.15 + targetRotY
-            nodes.rotation.x = targetRotX
-            lines.rotation.y = time * 0.15 + targetRotY
-            lines.rotation.x = targetRotX
+            // Clouds drift slightly faster
+            cloudMesh.rotation.y = rotY + t * 0.00015
+            cloudMesh.rotation.x = rotX
 
-            // Dust slow drift
-            dust.rotation.y = time * 0.02
-            dust.rotation.x = time * 0.01
+            // Satellite
+            const sa = t * 0.5
+            satellite.position.set(
+                Math.cos(sa) * (RADIUS + 40) * 0.9,
+                Math.sin(sa * 1.2) * (RADIUS + 40) * 0.48,
+                Math.sin(sa) * (RADIUS + 40)
+            )
 
-            // Pulsing glow
-            const pulseVal = 0.06 + Math.sin(time * 2) * 0.025
-            globeMat.opacity = pulseVal
-            lineMat.opacity = 0.12 + Math.sin(time * 2) * 0.05
+            // Marker & Beacon animations
+            const camLocal = camera.position.clone().sub(earthGroup.position)
+            markers.forEach(({ inner, ringStatic, ringPulse, beacon, idx }) => {
+                const isHov = hoveredIdx === idx
+                inner.scale.setScalar(THREE.MathUtils.lerp(inner.scale.x, isHov ? 2.2 : 1.0, 0.15))
+
+                const ms = ringStatic.material as THREE.MeshBasicMaterial
+                ms.opacity = THREE.MathUtils.lerp(ms.opacity, isHov ? 1.0 : 0.65, 0.12)
+
+                const mp = ringPulse.material as THREE.MeshBasicMaterial
+                mp.opacity = isHov ? 0.65 : 0.12 + Math.sin(t * 2.3 + idx * 0.85) * 0.09
+                ringPulse.scale.setScalar(isHov ? 1.12 : 1.0 + Math.sin(t * 2.3 + idx * 0.85) * 0.22)
+
+                const mb = beacon.material as THREE.MeshBasicMaterial
+                mb.opacity = THREE.MathUtils.lerp(mb.opacity, isHov ? 0.45 : 0.12, 0.1)
+                // Beacon scales up when hovered, slowly bounces normally
+                const targetScaleY = isHov ? 1.6 : 1.0 + Math.sin(t * 1.5 + idx) * 0.2
+                beacon.scale.y = THREE.MathUtils.lerp(beacon.scale.y, targetScaleY, 0.1)
+
+                // Always face camera
+                ringStatic.lookAt(camLocal)
+                ringPulse.lookAt(camLocal)
+            })
+
+            // Run data traffic
+            arcItems.forEach(item => {
+                item.t += item.speed
+                if (item.t > 1) item.t -= 1
+                const pt = item.curve.getPointAt(item.t)
+                item.traffic.position.copy(pt)
+                // Fade at ends
+                ;(item.traffic.material as THREE.Material).opacity = Math.sin(item.t * Math.PI) * 0.9
+            })
 
             renderer.render(scene, camera)
         }
         animate()
 
-        // --- Resize ---
-        const handleResize = () => {
-            camera.aspect = container.clientWidth / container.clientHeight
-            camera.updateProjectionMatrix()
-            renderer.setSize(container.clientWidth, container.clientHeight)
+        /* ── Resize ── */
+        const onResize = () => {
+            const w = containerRef.current?.clientWidth  || window.innerWidth
+            const h = containerRef.current?.clientHeight || window.innerHeight
+            camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h)
         }
-        window.addEventListener('resize', handleResize)
+        window.addEventListener('resize', onResize)
 
         return () => {
+            renderer.domElement.removeEventListener('mousemove', onHover)
+            renderer.domElement.removeEventListener('mousedown', onMouseDown)
+            renderer.domElement.removeEventListener('click', onClick)
+            window.removeEventListener('mousemove', onDrag)
+            window.removeEventListener('mouseup', onMouseUp)
+            window.removeEventListener('resize', onResize)
             cancelAnimationFrame(animId)
-            window.removeEventListener('mousemove', handleMouseMove)
-            window.removeEventListener('resize', handleResize)
             renderer.dispose()
-            globeGeo.dispose(); globeMat.dispose()
-            innerGeo.dispose(); innerMat.dispose()
-            nodeGeo.dispose(); nodeMat.dispose()
-            lineGeo.dispose(); lineMat.dispose()
-            dustGeo.dispose(); dustMat.dispose()
-            if (container.contains(renderer.domElement)) {
-                container.removeChild(renderer.domElement)
-            }
+            while (containerRef.current?.firstChild)
+                containerRef.current.removeChild(containerRef.current.firstChild!)
         }
     }, [])
 
-    return <div ref={containerRef} className="hero-canvas" />
+    return <div ref={containerRef} className="absolute inset-0" style={{ cursor: 'grab' }} />
 }

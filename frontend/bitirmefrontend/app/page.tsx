@@ -3,410 +3,471 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
+import { motion, AnimatePresence } from 'framer-motion'
+import { ShieldCheck, ArrowRight, Search } from 'lucide-react'
+import type { CityData } from '../components/HeroScene'
 
 const HeroScene = dynamic(() => import('../components/HeroScene'), { ssr: false })
 
-/* ── Counter Hook ── */
-function useCounter(target: number, duration = 2000, start = false) {
-    const [count, setCount] = useState(0)
-    useEffect(() => {
-        if (!start) return
-        let startTime: number
-        const step = (ts: number) => {
-            if (!startTime) startTime = ts
-            const p = Math.min((ts - startTime) / duration, 1)
-            setCount(Math.floor(p * target))
-            if (p < 1) requestAnimationFrame(step)
-        }
-        requestAnimationFrame(step)
-    }, [target, duration, start])
-    return count
-}
+/* ─────────────────────────────────────────────
+   Activity Feed Row — Bloomberg terminal style
+───────────────────────────────────────────── */
+const FEED_ROWS = [
+    { verdict: 'DOĞRULANDI', verdictCls: 'text-emerald-400', cat: 'EKONOMİ',   headline: 'IMF küresel büyüme tahminleri doğrulandı',            src: 'Reuters',   time: '04:01' },
+    { verdict: 'YANILTICI',  verdictCls: 'text-amber-400',   cat: 'POLİTİKA',  headline: 'Seçim beyanatları kaynak eşleştirmede tutarsız bulundu', src: 'AP',       time: '03:12' },
+    { verdict: 'İNCELENİYOR',verdictCls: 'text-sky-400',     cat: 'TEKNOLOJİ', headline: 'Yapay zeka iddiaları analiz kuyruğunda',               src: 'Lab',       time: '04:33' },
+    { verdict: 'DOĞRULANDI', verdictCls: 'text-emerald-400', cat: 'BİLİM',     headline: 'Araştırma hakemli dergide bağımsız olarak doğrulandı',  src: 'Nature/AFP',time: '05:10' },
+]
 
-/* ── Live Terminal ── */
-function LiveTerminal() {
-    const defaultLines = [
-        { time: '10:42:05', tag: 'scan', text: 'Taranıyor: HaberTürk — "Kripto varlık yasası Meclis\'ten geçti"' },
-        { time: '10:42:08', tag: 'match', text: '8 farklı kaynak ile eşleştirildi' },
-        { time: '10:42:15', tag: 'ok', text: 'DOĞRULANDI — Güvenilirlik %98', pulse: true },
-        { time: '10:45:10', tag: 'scan', text: 'Taranıyor: Twitter — "İstanbul barajları %20 altına düştü"' },
-    ]
-    const [lines, setLines] = useState(defaultLines)
+function ActivityStrip() {
+    const [activeRow, setActiveRow] = useState(0)
 
     useEffect(() => {
-        const events = [
-            { t: 3000, line: { time: '10:45:13', tag: 'match', text: 'İSKİ resmi verileri sorgulanıyor...' } },
-            { t: 6000, line: { time: '10:45:19', tag: 'fail', text: 'YALANLANDI — İSKİ verileri %45 gösteriyor', pulse: true } },
-            { t: 10000, line: { time: '10:48:02', tag: 'scan', text: 'Taranıyor: Telegram — "Borsa İstanbul işlemleri durduruldu"' } },
-            { t: 13000, line: { time: '10:48:05', tag: 'match', text: 'Resmi kaynaklarda eşleşme bulunamadı' } },
-            { t: 17000, line: { time: '10:48:12', tag: 'fail', text: 'YALANLANDI — Manipülatif içerik tespit edildi', pulse: true } },
-        ]
-        const timers = events.map(ev => setTimeout(() => {
-            setLines(prev => {
-                const updated = [...prev, ev.line]
-                if (updated.length > 6) updated.shift()
-                return updated
-            })
-        }, ev.t))
-        return () => timers.forEach(clearTimeout)
+        const id = setInterval(() => setActiveRow(r => (r + 1) % FEED_ROWS.length), 2800)
+        return () => clearInterval(id)
     }, [])
 
-    const tagClass = (t: string) =>
-        t === 'scan' ? 'term-tag-scan' :
-        t === 'match' ? 'term-tag-match' :
-        t === 'ok' ? 'term-tag-ok' : 'term-tag-fail'
-
-    const tagLabel = (t: string) =>
-        t === 'scan' ? 'SCAN' :
-        t === 'match' ? 'MATCH' :
-        t === 'ok' ? 'VERIFIED' : 'FALSE'
-
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
-            {lines.map((l, i) => (
-                <div key={i} className="term-line">
-                    <span className="term-time">[{l.time}]</span>
-                    <span className={`term-tag ${tagClass(l.tag)}`}>[{tagLabel(l.tag)}]</span>
-                    <span className="term-text">{l.text}</span>
+        <div className="w-full border-t border-white/[0.07] bg-black/30 backdrop-blur-sm">
+            {/* Header bar */}
+            <div className="flex items-center justify-between px-6 md:px-14 xl:px-20 py-2 border-b border-white/[0.05]">
+                <div className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse flex-shrink-0" />
+                    <span className="text-[9px] font-black text-emerald-400 uppercase tracking-[0.4em] font-mono">Canlı Analiz Akışı</span>
                 </div>
-            ))}
-            <div className="term-line"><span className="term-cursor">_</span></div>
+                <span className="text-[8px] text-white/20 font-mono uppercase tracking-widest hidden md:block">
+                    1.402 kaynak aktif · gecikme: 0.1ms
+                </span>
+            </div>
+
+            {/* Rows */}
+            <div className="px-6 md:px-14 xl:px-20 divide-y divide-white/[0.04]">
+                {FEED_ROWS.map((row, i) => (
+                    <motion.div
+                        key={i}
+                        animate={{ opacity: activeRow === i ? 1 : 0.38 }}
+                        transition={{ duration: 0.5 }}
+                        className="flex items-center gap-4 md:gap-8 py-2.5 min-w-0"
+                    >
+                        {/* Verdict */}
+                        <span className={`text-[9px] font-black uppercase tracking-widest font-mono flex-shrink-0 w-24 ${row.verdictCls}`}>
+                            {row.verdict}
+                        </span>
+
+                        {/* Separator */}
+                        <div className="hidden md:block w-px h-3 bg-white/10 flex-shrink-0" />
+
+                        {/* Category */}
+                        <span className="text-[9px] text-[#D97706] uppercase tracking-widest font-mono flex-shrink-0 hidden md:block w-20">
+                            {row.cat}
+                        </span>
+
+                        {/* Separator */}
+                        <div className="hidden md:block w-px h-3 bg-white/10 flex-shrink-0" />
+
+                        {/* Headline */}
+                        <span className="text-[10px] text-white/60 font-mono tracking-wide flex-1 truncate">
+                            {row.headline}
+                        </span>
+
+                        {/* Source + time */}
+                        <span className="text-[9px] text-white/25 font-mono flex-shrink-0 hidden lg:block">
+                            {row.src} · {row.time}
+                        </span>
+                    </motion.div>
+                ))}
+            </div>
         </div>
     )
 }
 
-/* ── SVG Icons ── */
-const SearchIcon = () => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
-    </svg>
-)
+/* ─────────────────────────────────────────────
+   City Claim Popup  — Intelligence Brief
+───────────────────────────────────────────── */
+const VERDICT_META: Record<string, { text: string; accent: string; glow: string; icon: string }> = {
+    'DOĞRULANDI':  { text: '#4ade80', accent: 'rgba(74,222,128,0.14)',  glow: 'rgba(74,222,128,0.18)',  icon: '✓' },
+    'YANILTICI':   { text: '#f87171', accent: 'rgba(248,113,113,0.14)', glow: 'rgba(248,113,113,0.18)', icon: '✕' },
+    'İNCELENİYOR': { text: '#fbbf24', accent: 'rgba(251,191,36,0.14)',  glow: 'rgba(251,191,36,0.18)',  icon: '?' },
+}
 
-/* ── Pipeline Icons (clean SVG) ── */
-const pipelineIcons = [
-    <svg key="0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M12 2a7 7 0 0 1 7 7c0 2.5-1.5 5-3 6.5V18a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2.5C6.5 14 5 11.5 5 9a7 7 0 0 1 7-7z"/><path d="M10 22h4"/></svg>,
-    <svg key="1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>,
-    <svg key="2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>,
-    <svg key="3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>,
-    <svg key="4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>,
-    <svg key="5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>,
-]
-
-export default function Home() {
-    const [heroVisible, setHeroVisible] = useState(false)
-
-    const stat1 = useCounter(14283, 2500, heroVisible)
-    const stat2 = useCounter(97, 2000, heroVisible)
-    const stat3 = useCounter(6, 1000, heroVisible)
-
-    useEffect(() => {
-        const loader = document.getElementById('pageLoader')
-        if (loader) setTimeout(() => { loader.classList.add('hidden'); setHeroVisible(true) }, 800)
-
-        const handleScroll = () => {
-            document.querySelectorAll('.reveal').forEach(el => {
-                if (el.getBoundingClientRect().top < window.innerHeight - 60) el.classList.add('visible')
-            })
-        }
-        window.addEventListener('scroll', handleScroll)
-        setTimeout(handleScroll, 1000)
-        return () => window.removeEventListener('scroll', handleScroll)
-    }, [])
-
-    const news = [
-        { id: 1, cat: 'Teknoloji', title: 'OpenAI GPT-5 Modelini Tanıtmaya Hazırlanıyor', excerpt: 'Yapay zeka sektöründe çığır açacak yeni model hakkında detaylar ortaya çıkmaya başladı.', img: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=600&h=400&fit=crop', date: '2 saat önce', score: 85, verdict: 'ok', vt: 'Doğrulandı' },
-        { id: 2, cat: 'Ekonomi', title: 'Merkez Bankası Faiz Kararını Açıkladı', excerpt: 'Piyasalarda beklenen faiz kararı sonrası döviz kurlarında hareketlilik yaşandı.', img: 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=600&h=400&fit=crop', date: '5 saat önce', score: 98, verdict: 'ok', vt: 'Doğrulandı' },
-        { id: 3, cat: 'Dünya', title: 'AB Yapay Zeka Düzenlemesi Yürürlüğe Girdi', excerpt: 'AI Act yasası tüm teknoloji şirketlerini etkileyecek. Küresel standartlar değişiyor.', img: 'https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=600&h=400&fit=crop', date: '30 dk önce', score: 94, verdict: 'ok', vt: 'Doğrulandı' },
-        { id: 4, cat: 'Bilim', title: 'NASA Mars\'tan Yeni Görüntüler Paylaştı', excerpt: 'Kızıl gezegenin yüzeyinden gelen yeni fotoğraflar bilim dünyasını heyecanlandırdı.', img: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=600&h=400&fit=crop', date: '3 saat önce', score: 45, verdict: 'warn', vt: 'Tartışmalı' },
-        { id: 5, cat: 'Sağlık', title: 'Yeni Aşı Çalışmaları İlk Sonuçlarını Verdi', excerpt: 'Yeni nesil aşı adayının klinik denemelerinde umut verici sonuçlar elde edildi.', img: 'https://images.unsplash.com/photo-1584036561566-baf8f5f1b144?w=600&h=400&fit=crop', date: '8 saat önce', score: 72, verdict: 'ok', vt: 'Doğrulandı' },
-        { id: 6, cat: 'Politika', title: 'Sosyal Medyada Yayılan İddia Asılsız Çıktı', excerpt: 'Viral olan paylaşımın kaynağı araştırıldı ve iddianın gerçeği yansıtmadığı tespit edildi.', img: 'https://images.unsplash.com/photo-1495020689067-958852a7765e?w=600&h=400&fit=crop', date: '12 saat önce', score: 15, verdict: 'fail', vt: 'Yalanlandı' },
-    ]
-
-    const layers = [
-        { n: '01', t: 'Semantik Analiz', d: 'Metin vektörleştirme ve anlam çıkarımı' },
-        { n: '02', t: 'Kaynak Eşleştirme', d: 'En benzer haberlerin tespiti' },
-        { n: '03', t: 'Çapraz Doğrulama', d: 'Farklı kaynaklardan karşılaştırma' },
-        { n: '04', t: 'Zamansal Tutarlılık', d: 'Zaman içindeki tutarlılık analizi' },
-        { n: '05', t: 'Güvenilirlik Skoru', d: 'Ağırlıklı skor hesaplama' },
-        { n: '06', t: 'Sonuç Raporu', d: 'Açıklanabilir sonuç sunumu' },
-    ]
-    const liveDesk = [
-        { label: 'Canlı', text: 'YSK kaynaklı seçim iddiası 14 kaynakta doğrulandı', tone: 'ok' },
-        { label: 'Alarm', text: 'Sosyal medyada yayılan deprem tahmini zincir mesajı asılsız', tone: 'fail' },
-        { label: 'Takip', text: 'AB AI Act içerikleri için regülasyon takip modu aktif', tone: 'info' },
-    ]
-    const protocol = [
-        { title: 'Editoryal Önceliklendirme', desc: 'Trend olan ve yüksek etkili iddialar anlık olarak kuyruklanır.' },
-        { title: 'Çoklu Kaynak Mutabakatı', desc: 'Yerel ve uluslararası kaynaklar semantik eşleşme ile kıyaslanır.' },
-        { title: 'İzlenebilir Karar Kaydı', desc: 'Üretilen doğrulama sonucu, metrikleriyle birlikte raporlanır.' },
-    ]
-
-    const scoreColor = (s: number) => s >= 70 ? 'var(--green)' : s >= 40 ? 'var(--amber)' : 'var(--red)'
+function CityPopup({ city, x, y, onClose }: { city: CityData; x: number; y: number; onClose: () => void }) {
+    const meta = VERDICT_META[city.verdict]
+    const left = Math.min(x + 20, window.innerWidth  - 310)
+    const top  = Math.max(Math.min(y - 80, window.innerHeight - 260), 80)
 
     return (
-        <>
-            {/* Loader */}
-            <div className="page-loader" id="pageLoader">
-                <div className="loader-logo">FactCheck<span>-AI</span></div>
-                <div className="loader-bar"><div className="loader-progress"></div></div>
-            </div>
+        <motion.div
+            initial={{ opacity: 0, scale: 0.92, x: -10 }}
+            animate={{ opacity: 1,  scale: 1,    x: 0   }}
+            exit={{    opacity: 0,  scale: 0.92, x: -10  }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed z-[60] w-[290px] pointer-events-auto"
+            style={{ left, top }}
+        >
+            <div style={{
+                background:    'rgba(4,9,20,0.96)',
+                border:        `1px solid ${meta.text}2e`,
+                boxShadow:     `0 24px 70px rgba(0,0,0,0.65), 0 0 0 1px rgba(255,255,255,0.03), 0 0 40px ${meta.glow}`,
+                backdropFilter:'blur(24px)',
+                overflow:      'hidden',
+            }}>
+                {/* Accent bar */}
+                <div style={{ background: `linear-gradient(90deg,${meta.text},${meta.text}44)`, height: 2 }} />
 
-            {/* Hero */}
-            <section className="hero">
-                <HeroScene />
-                <div className="hero-overlay"></div>
-                <div className="hero-content">
-                    <div className="hero-badge">Yapay Zeka Destekli Doğrulama</div>
-                    <h1 className="hero-title">
-                        Haberlerin Arkasındaki<br /><span>Gerçeği Bulun</span>
-                    </h1>
-                    <p className="hero-sub">
-                        Her iddia, 6 bağımsız analiz katmanından geçirilerek doğrulanır.
+                <div className="p-4">
+                    {/* Header: location + close */}
+                    <div className="flex items-start justify-between mb-3">
+                        <div className="flex items-center gap-2">
+                            <div className="flex items-center justify-center w-7 h-7 text-[13px] font-black"
+                                style={{ background: meta.accent, color: meta.text, border: `1px solid ${meta.text}40` }}>
+                                {meta.icon}
+                            </div>
+                            <div>
+                                <p className="text-white text-[13px] font-bold leading-none tracking-tight">{city.name}</p>
+                                <p className="text-white/30 text-[9px] font-mono mt-0.5 uppercase tracking-widest">{city.country}</p>
+                            </div>
+                        </div>
+                        <button onClick={onClose}
+                            className="w-5 h-5 flex items-center justify-center text-white/20 hover:text-white/70 transition-all"
+                            style={{ fontSize: 12 }}>✕</button>
+                    </div>
+
+                    {/* Verdict strip */}
+                    <div className="flex items-center gap-2 mb-3 px-2.5 py-1.5"
+                        style={{ background: meta.accent, borderLeft: `2.5px solid ${meta.text}` }}>
+                        <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: meta.text }} />
+                        <span className="text-[9px] font-black uppercase tracking-[0.45em] font-mono" style={{ color: meta.text }}>
+                            {city.verdict}
+                        </span>
+                    </div>
+
+                    {/* Claim */}
+                    <p className="text-white/80 text-[11.5px] leading-[1.7] mb-3"
+                       style={{ fontFamily:'Georgia,serif', fontStyle:'italic' }}>
+                        "{city.claim}"
                     </p>
 
-                    <div className="hero-search">
-                        <span className="hero-search-icon"><SearchIcon /></span>
-                        <input type="text" placeholder="Bir haber veya iddia girin..."
-                            onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLInputElement).value) window.location.href = `/verify?text=${encodeURIComponent((e.target as HTMLInputElement).value)}` }}
-                        />
-                        <Link href="/verify" className="hero-search-btn">Doğrula</Link>
-                    </div>
-
-                    <div className="hero-stats">
-                        <div className="hero-stat">
-                            <span className="hero-stat-num">{stat1.toLocaleString('tr-TR')}+</span>
-                            <span className="hero-stat-label">Analiz</span>
-                        </div>
-                        <div className="hero-stat-divider"></div>
-                        <div className="hero-stat">
-                            <span className="hero-stat-num color-green">%{stat2}</span>
-                            <span className="hero-stat-label">Doğruluk</span>
-                        </div>
-                        <div className="hero-stat-divider"></div>
-                        <div className="hero-stat">
-                            <span className="hero-stat-num color-accent">{stat3}</span>
-                            <span className="hero-stat-label">Katman</span>
-                        </div>
-                        <div className="hero-stat-divider"></div>
-                        <div className="hero-stat">
-                            <span className="hero-stat-num color-cyan">24/7</span>
-                            <span className="hero-stat-label">Aktif</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* Sources Marquee */}
-            <div className="sources-marquee">
-                <div className="marquee-label">Güvenilir Kaynaklardan Doğrulama</div>
-                <div className="marquee-track">
-                    <div className="marquee-content">
-                        {['Anadolu Ajansı', 'TRT Haber', 'NTV', 'Habertürk', 'Sözcü', 'Sabah', 'Doğruluk Payı', 'Teyit'].map(s => <span key={`m1-${s}`} className="marquee-item">{s}</span>)}
-                        {['Anadolu Ajansı', 'TRT Haber', 'NTV', 'Habertürk', 'Sözcü', 'Sabah', 'Doğruluk Payı', 'Teyit'].map(s => <span key={`m2-${s}`} className="marquee-item">{s}</span>)}
+                    {/* Footer */}
+                    <div className="h-px mb-3" style={{ background: `${meta.text}1a` }} />
+                    <div className="flex items-center justify-between">
+                        <span className="text-[9px] text-white/25 font-mono uppercase tracking-wider">{city.source}</span>
+                        <span className="text-[9px] font-mono font-bold" style={{ color:`${meta.text}99` }}>{city.time}</span>
                     </div>
                 </div>
             </div>
+        </motion.div>
+    )
+}
 
-            {/* Live Desk Strip */}
-            <section className="live-desk-section">
-                <div className="container">
-                    <div className="live-desk">
-                        {liveDesk.map((item, idx) => (
-                            <div key={idx} className={`live-desk-item tone-${item.tone}`}>
-                                <span className="live-desk-label">{item.label}</span>
-                                <span className="live-desk-text">{item.text}</span>
-                            </div>
-                        ))}
-                    </div>
+/* ─────────────────────────────────────────────
+   Main Page
+───────────────────────────────────────────── */
+export default function Home() {
+    const [mounted, setMounted] = useState(false)
+    const [inputValue, setInputValue] = useState('')
+    const [activeCity, setActiveCity] = useState<{ city: CityData; x: number; y: number } | null>(null)
+
+    useEffect(() => {
+        setMounted(true)
+
+        // Listen for globe city clicks
+        const handler = (e: Event) => {
+            const { city, x, y } = (e as CustomEvent).detail
+            setActiveCity({ city, x, y })
+        }
+        window.addEventListener('globeCityClick', handler)
+        return () => window.removeEventListener('globeCityClick', handler)
+    }, [])
+
+    // Auto-dismiss popup after 6s
+    useEffect(() => {
+        if (!activeCity) return
+        const id = setTimeout(() => setActiveCity(null), 6000)
+        return () => clearTimeout(id)
+    }, [activeCity])
+
+    const handleSearch = () => {
+        if (inputValue.trim())
+            window.location.href = `/verify?text=${encodeURIComponent(inputValue)}`
+    }
+
+    const reports = [
+        {
+            id: 1, category: 'EKONOMİ',
+            title: 'Küresel Finans Piyasalarında Şeffaflık Raporu',
+            excerpt: 'IMF ve Dünya Bankası verileri üzerinden çapraz sorgulanan yeni ekonomik analiz raporu yayınlandı.',
+            date: '12 Şub 2026', source: 'Reuters Connect',
+            img: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=800&q=80',
+            verdict: 'DOĞRULANDI'
+        },
+        {
+            id: 2, category: 'POLİTİKA',
+            title: 'Seçim Süreçlerinde Dezenformasyon Analizi',
+            excerpt: 'Dijital mecralarda yayılan manipülatif içeriklerin kaynak eşleştirme sonuçları incelendi.',
+            date: '11 Şub 2026', source: 'FactCheck Lab',
+            img: 'https://images.unsplash.com/photo-1504711331083-9c895941bf81?w=800&q=80',
+            verdict: 'YANILTICI'
+        },
+    ]
+
+    return (
+        <main className="relative bg-[#FAF9F6] overflow-x-hidden">
+
+            {/* ══════════════════════════════════════
+                HERO
+            ══════════════════════════════════════ */}
+            <section className="relative h-screen min-h-[700px] flex flex-col bg-[#070d1a] overflow-hidden">
+
+                {/* Globe */}
+                <div className="absolute inset-0 z-0">
+                    {mounted && <HeroScene />}
                 </div>
-            </section>
 
-            {/* Terminal */}
-            <section className="section section-dark">
-                <div className="container">
-                    <div className="terminal-wrap reveal">
-                        <div className="terminal-head">
-                            <div className="terminal-dots"><span></span><span></span><span></span></div>
-                            <span className="terminal-title">factcheck-ai@core: ~</span>
-                            <span className="terminal-status"><span className="terminal-status-dot"></span> Canlı</span>
-                        </div>
-                        <div className="terminal-body">
-                            <LiveTerminal />
-                        </div>
-                    </div>
-                </div>
-            </section>
+                {/* Gradient mask */}
+                <div
+                    className="absolute inset-0 z-10 pointer-events-none"
+                    style={{
+                        background: `
+                            radial-gradient(ellipse 48% 90% at 75% 50%, transparent 0%, rgba(7,13,26,0.08) 40%, rgba(7,13,26,0.88) 100%),
+                            linear-gradient(to right, rgba(7,13,26,1) 0%, rgba(7,13,26,0.92) 30%, rgba(7,13,26,0.5) 45%, rgba(7,13,26,0.0) 65%)
+                        `
+                    }}
+                />
 
-            {/* News */}
-            <section className="section" id="news">
-                <div className="container">
-                    <div className="section-header reveal">
-                        <div className="section-label">Son Doğrulamalar</div>
-                        <h2 className="section-title">Güncel <span>Haberler</span></h2>
-                    </div>
+                {/* Scanline grain */}
+                <div
+                    className="absolute inset-0 z-10 pointer-events-none opacity-[0.025]"
+                    style={{ backgroundImage: 'repeating-linear-gradient(0deg,#fff 0,#fff 1px,transparent 1px,transparent 4px)' }}
+                />
 
-                    <div className="featured-card reveal">
-                        <div className="featured-image">
-                            <img src={news[2].img} alt={news[2].title} />
-                            <div className="featured-overlay">
-                                <span className="featured-badge">ÖNE ÇIKAN</span>
+                {/* City claim popup */}
+                <AnimatePresence>
+                    {activeCity && (
+                        <CityPopup
+                            city={activeCity.city}
+                            x={activeCity.x}
+                            y={activeCity.y}
+                            onClose={() => setActiveCity(null)}
+                        />
+                    )}
+                </AnimatePresence>
+
+                {/* ── Hero content ── */}
+                <div className="relative z-20 flex flex-col h-full" style={{ pointerEvents: 'none' }}>
+
+                    {/* Navbar spacer */}
+                    <div className="h-[88px] flex-shrink-0" />
+
+                    {/* Left content column */}
+                    <div className="flex-1 flex flex-col justify-center px-8 md:px-16 xl:px-28 max-w-[800px]" style={{ pointerEvents: 'auto' }}>
+                        <motion.div
+                            initial={{ opacity: 0, y: 22 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+                        >
+                            {/* Label */}
+                            <div className="flex items-center gap-3 mb-7">
+                                <div className="w-5 h-px bg-[#D97706]" />
+                                <span className="text-[9px] font-black text-[#D97706]/80 uppercase tracking-[0.5em] font-mono">
+                                    AI · Haber Doğrulama · Gerçek Zamanlı
+                                </span>
                             </div>
-                        </div>
-                        <div className="featured-body">
-                            <div className="featured-top">
-                                <span className={`verdict-chip ${news[2].verdict}`}>{news[2].vt}</span>
-                                <span className="featured-time">{news[2].date}</span>
-                            </div>
-                            <h2 className="featured-title">{news[2].title}</h2>
-                            <p className="featured-excerpt">{news[2].excerpt}</p>
-                            <div className="featured-bottom">
-                                <div className="score-bar-group">
-                                    <div className="score-bar-label">Güvenilirlik: <strong>%{news[2].score}</strong></div>
-                                    <div className="score-bar"><div className="score-bar-fill" style={{ width: `${news[2].score}%`, background: scoreColor(news[2].score) }}></div></div>
-                                </div>
-                                <Link href="/verify" className="featured-btn">Detaylı Analiz</Link>
-                            </div>
-                        </div>
-                    </div>
 
-                    <div className="news-grid">
-                        {news.filter((_, i) => i !== 2).map((n, idx) => (
-                            <article key={n.id} className="news-card reveal" style={{ transitionDelay: `${idx * 0.06}s` }}>
-                                <div className="news-card-img">
-                                    <img src={n.img} alt={n.title} />
-                                    <div className="news-card-verdict">
-                                        <span className={`verdict-chip ${n.verdict}`}>{n.vt}</span>
-                                    </div>
-                                </div>
-                                <div className="news-card-body">
-                                    <span className="news-card-cat">{n.cat}</span>
-                                    <h3 className="news-card-title">{n.title}</h3>
-                                    <p className="news-card-excerpt">{n.excerpt}</p>
-                                    <div className="news-card-foot">
-                                        <span className="news-card-date">{n.date}</span>
-                                        <div className="news-card-score" style={{ color: scoreColor(n.score) }}>
-                                            <div className="score-bar-mini"><div style={{ width: `${n.score}%`, background: scoreColor(n.score) }}></div></div>
-                                            %{n.score}
-                                        </div>
-                                    </div>
-                                </div>
-                            </article>
-                        ))}
-                    </div>
-                </div>
-            </section>
+                            {/* Main headline — Command Center Style */}
+                            <h1 className="font-light leading-[1.05] tracking-tight text-white mb-6 uppercase"
+                                style={{ fontSize: 'clamp(2.5rem, 4vw, 3.4rem)', letterSpacing: '-0.02em' }}>
+                                <span className="whitespace-nowrap">Küresel <strong className="font-black text-[#D97706]">Analiz</strong></span><br />
+                                <span className="whitespace-nowrap">ve Doğrulama Ağı</span>
+                            </h1>
 
-            {/* Pipeline */}
-            <section className="section section-dark" id="layers">
-                <div className="container">
-                    <div className="section-header reveal">
-                        <div className="section-label">6 Katmanlı Analiz</div>
-                        <h2 className="section-title">Nasıl <span>Çalışır</span></h2>
-                    </div>
-                    <div className="pipeline-grid">
-                        {layers.map((l, idx) => (
-                            <div key={l.n} className="pipe-step reveal" style={{ transitionDelay: `${idx * 0.08}s` }}>
-                                <div className="pipe-num">{l.n}</div>
-                                <div className="pipe-icon">{pipelineIcons[idx]}</div>
-                                <h3 className="pipe-title">{l.t}</h3>
-                                <p className="pipe-desc">{l.d}</p>
-                                {idx < 5 && <div className="pipe-arrow">→</div>}
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </section>
-
-            {/* Trust Protocol */}
-            <section className="section">
-                <div className="container">
-                    <div className="section-header reveal">
-                        <div className="section-label">Kurumsal Güven Protokolü</div>
-                        <h2 className="section-title">Profesyonel <span>Doğrulama Akışı</span></h2>
-                        <p className="section-subtitle">Haber odaklı operasyonlar için tasarlanmış standartlaştırılmış kontrol adımları.</p>
-                    </div>
-                    <div className="protocol-grid">
-                        {protocol.map((item, idx) => (
-                            <article key={item.title} className="protocol-card reveal" style={{ transitionDelay: `${idx * 0.08}s` }}>
-                                <div className="protocol-step">0{idx + 1}</div>
-                                <h3>{item.title}</h3>
-                                <p>{item.desc}</p>
-                            </article>
-                        ))}
-                    </div>
-                </div>
-            </section>
-
-            {/* Extension */}
-            <section className="section ext-section">
-                <div className="container">
-                    <div className="ext-grid">
-                        <div className="ext-content reveal">
-                            <div className="section-label">Tarayıcı Eklentisi</div>
-                            <h2 className="section-title" style={{ marginBottom: '1rem' }}>Haberleri <span>Kaynağında</span> Doğrulayın</h2>
-                            <p className="ext-desc">
-                                Sosyal medyada gezerken şüpheli içeriği tek tıkla analiz edin. Sekme değiştirmeden anında sonuç alın.
+                            {/* Tagline */}
+                            <p className="text-[13px] text-white/40 max-w-sm leading-[1.7] mb-9 font-mono"
+                               style={{ borderLeft: '2px solid rgba(217,119,6,0.3)', paddingLeft: '1.25rem' }}>
+                                Otonom yapay zeka ajanları ile çapraz kaynak taraması yürütülüyor. Küresel veri akışındaki dezenformasyonu saniyeler içinde tespit edin.
                             </p>
-                            <ul className="ext-features">
-                                <li>Sosyal medya platformlarına entegre</li>
-                                <li>2 saniye altında analiz</li>
-                                <li>Sadece seçilen metin taranır</li>
-                            </ul>
-                            <button className="btn-primary btn-lg">Bekleme Listesine Katıl</button>
+
+                            {/* Terminal Search */}
+                            <div
+                                className="flex items-stretch max-w-[520px] focus-within:ring-1 focus-within:ring-[#D97706]/50 transition-all duration-300"
+                                style={{ background: 'rgba(5,10,22,0.7)', border: '1px solid rgba(255,255,255,0.12)', backdropFilter: 'blur(12px)' }}
+                            >
+                                <div className="flex items-center pl-5 pr-3">
+                                    <span className="text-[#D97706] font-mono text-[14px] font-black mr-2 animate-pulse">{'>'}</span>
+                                    <span className="text-[9px] font-mono text-[#D97706]/40 tracking-[0.2em] uppercase select-none">Target_</span>
+                                </div>
+                                <input
+                                    type="text"
+                                    value={inputValue}
+                                    onChange={e => setInputValue(e.target.value)}
+                                    onKeyDown={e => e.key === 'Enter' && handleSearch()}
+                                    placeholder="İddia, URL veya manuel hedef girin..."
+                                    className="flex-1 bg-transparent py-4.5 text-[12.5px] text-white placeholder:text-white/20 outline-none font-mono"
+                                />
+                                <button
+                                    onClick={handleSearch}
+                                    className="px-6 bg-[#D97706] hover:bg-amber-500 text-black flex items-center justify-center transition-colors relative"
+                                >
+                                    <span className="text-[10px] font-black uppercase tracking-[0.3em] font-mono flex items-center gap-2">
+                                        EXEC <ArrowRight className="w-3 h-3" />
+                                    </span>
+                                </button>
+                            </div>
+
+                            {/* Links */}
+                            <div className="flex items-center gap-5 mt-5">
+                                <Link href="/verify"
+                                    className="text-[9px] text-white/25 hover:text-[#D97706] font-mono uppercase tracking-widest transition-colors flex items-center gap-1">
+                                    Doğrulama Merkezi <ArrowRight className="w-2.5 h-2.5" />
+                                </Link>
+                                <span className="text-white/10">|</span>
+                                <Link href="/explore"
+                                    className="text-[9px] text-white/25 hover:text-[#D97706] font-mono uppercase tracking-widest transition-colors flex items-center gap-1">
+                                    Haber Arşivi <ArrowRight className="w-2.5 h-2.5" />
+                                </Link>
+                            </div>
+                        </motion.div>
+                    </div>
+
+                    {/* ── Activity Strip — pinned to bottom of hero ── */}
+                    <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.9, duration: 0.7 }}
+                        style={{ pointerEvents: 'auto' }}
+                    >
+                        <ActivityStrip />
+                    </motion.div>
+                </div>
+
+                {/* Bottom-right system meta */}
+                <div className="absolute bottom-[150px] right-8 z-20 hidden lg:flex flex-col items-end gap-1 font-mono text-[7px] text-white/12 pointer-events-none select-none">
+                    <span>LAT 41.0082 / LON 28.9784</span>
+                    <span>ENGINE v14.0.2 · NLI ONLINE</span>
+                </div>
+            </section>
+
+            {/* ══════════════════════════════════════
+                EDITORIAL FEED
+            ══════════════════════════════════════ */}
+            <section className="py-28 px-6 md:px-14 bg-[#FAF9F6]">
+                <div className="max-w-7xl mx-auto">
+
+                    <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6 border-b border-slate-200 pb-8">
+                        <div>
+                            <p className="text-[9px] font-bold text-[#D97706] uppercase tracking-[0.5em] mb-3 font-mono">
+                                FactCheck // Güncel Analizler
+                            </p>
+                            <h2 className="text-4xl font-bold text-[#0F172A] tracking-tight" style={{ fontFamily: 'Georgia, serif' }}>
+                                Bağımsız <span className="italic">Raporlar.</span>
+                            </h2>
                         </div>
-                        <div className="ext-visual reveal" style={{ transitionDelay: '.15s' }}>
-                            <div className="fake-browser">
-                                <div className="fb-header">
-                                    <div className="fb-dots"><span></span><span></span><span></span></div>
-                                </div>
-                                <div className="fb-body">
-                                    <div className="fb-tweet">
-                                        <div className="fb-avatar"></div>
-                                        <div className="fb-tweet-content">
-                                            <div className="fb-name">Anonim Hesap <span style={{ color: 'var(--text-3)' }}>@anonim</span></div>
-                                            <div className="fb-text">"Son dakika: Yeni yasa tasarısı ile tüm sosyal medya hesapları kapatılacak!"</div>
-                                            <div className="fb-image"></div>
+                        <Link href="/explore" className="text-[10px] font-bold text-[#D97706] uppercase tracking-widest hover:underline underline-offset-8 flex items-center gap-2">
+                            Tüm Arşiv <ArrowRight className="w-3 h-3" />
+                        </Link>
+                    </div>
+
+                    <div className="grid md:grid-cols-12 gap-10">
+                        {/* Report cards */}
+                        <div className="md:col-span-8 space-y-16">
+                            {reports.map((report, idx) => (
+                                <motion.div
+                                    key={report.id}
+                                    initial={{ opacity: 0, y: 20 }}
+                                    whileInView={{ opacity: 1, y: 0 }}
+                                    viewport={{ once: true }}
+                                    transition={{ delay: idx * 0.12, duration: 0.6 }}
+                                    className="flex flex-col md:flex-row gap-8 group"
+                                >
+                                    <div className="md:w-2/5 overflow-hidden bg-slate-100 border border-slate-200 relative">
+                                        <img
+                                            src={report.img}
+                                            alt={report.title}
+                                            className="w-full h-52 md:h-full object-cover filter grayscale group-hover:grayscale-0 transition-all duration-700"
+                                        />
+                                        <div className="absolute top-3 left-3">
+                                            <span className={`text-[9px] font-black px-2.5 py-1 uppercase tracking-widest font-mono text-white
+                                                ${report.verdict === 'DOĞRULANDI' ? 'bg-emerald-500' : 'bg-amber-500'}`}>
+                                                {report.verdict}
+                                            </span>
                                         </div>
                                     </div>
-                                    <div className="fb-popup">
-                                        <div className="fb-popup-head">FactCheck-AI</div>
-                                        <div className="fb-popup-body">
-                                            <div style={{ color: 'var(--red)', fontWeight: 600, marginBottom: '4px', fontSize: '.875rem' }}>YALANLANDI — %12</div>
-                                            <div style={{ fontSize: '.75rem', color: 'var(--text-3)' }}>İddia resmi kaynaklarca doğrulanmıyor.</div>
+
+                                    <div className="md:w-3/5 flex flex-col justify-between py-1">
+                                        <div>
+                                            <span className="text-[9px] font-bold text-[#D97706] uppercase tracking-widest mb-3 block font-mono">
+                                                {report.category} // {report.source}
+                                            </span>
+                                            <h3 className="text-2xl md:text-3xl font-bold text-[#0F172A] mb-4 leading-tight" style={{ fontFamily: 'Georgia, serif' }}>
+                                                {report.title}
+                                            </h3>
+                                            <p className="text-sm text-slate-500 leading-relaxed italic mb-4 border-l-2 border-slate-100 pl-5">
+                                                {report.excerpt}
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center justify-between pt-5 border-t border-slate-100">
+                                            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest font-mono">{report.date}</span>
+                                            <Link href="/verify" className="flex items-center gap-1.5 text-[9px] font-bold text-[#0F172A] uppercase tracking-widest hover:text-[#D97706] transition-colors">
+                                                Detaylı İncele <ArrowRight className="w-3 h-3" />
+                                            </Link>
                                         </div>
                                     </div>
+                                </motion.div>
+                            ))}
+                        </div>
+
+                        {/* Sidebar */}
+                        <div className="md:col-span-4">
+                            <div className="sticky top-28 bg-[#0F172A] text-white p-8 shadow-2xl">
+                                <div className="w-5 h-px bg-[#D97706] mb-5" />
+                                <h3 className="text-xl font-bold italic text-white mb-6 leading-tight" style={{ fontFamily: 'Georgia, serif' }}>
+                                    Canlı Analiz Akışı
+                                </h3>
+                                <div className="space-y-3 font-mono text-[11px]">
+                                    <div className="flex items-center gap-3 pb-3 border-b border-white/10">
+                                        <div className="w-1.5 h-1.5 rounded-full bg-[#D97706] animate-pulse flex-shrink-0" />
+                                        <span className="font-bold text-white/50 uppercase tracking-widest text-[9px]">Sistem Aktif</span>
+                                    </div>
+                                    {[
+                                        { time: '10:42', tag: 'INPUT',   text: 'Kaynak doğrulanıyor: AP',   c: 'text-white/60' },
+                                        { time: '10:43', tag: 'SCAN',    text: 'Çapraz kontrol: 847 rapor', c: 'text-amber-400' },
+                                        { time: '10:44', tag: 'NLI',     text: 'Nöral analiz tamamlandı',   c: 'text-sky-400' },
+                                        { time: '10:45', tag: 'VERDICT', text: 'Doğrulandı — %100 tutarlı', c: 'text-emerald-400' },
+                                    ].map((l, i) => (
+                                        <motion.div key={i}
+                                            initial={{ opacity:0, x:-6 }} whileInView={{ opacity:1, x:0 }}
+                                            viewport={{ once:true }} transition={{ delay:i*0.1 }}
+                                            className="flex gap-3 p-2.5 bg-white/[0.03] border-l border-[#D97706]/25">
+                                            <span className="text-white/20 flex-shrink-0">[{l.time}]</span>
+                                            <span className={`font-bold uppercase tracking-wider flex-shrink-0 ${l.c}`}>[{l.tag}]</span>
+                                            <span className="text-white/50">{l.text}</span>
+                                        </motion.div>
+                                    ))}
                                 </div>
+                                <p className="text-[7px] font-bold text-white/15 uppercase tracking-[0.4em] mt-7 font-mono">
+                                    FactCheck_Alpha_Engine_v14
+                                </p>
                             </div>
                         </div>
                     </div>
                 </div>
             </section>
 
-            {/* Footer */}
-            <footer className="footer">
-                <div className="footer-grid">
-                    <div className="footer-brand">
-                        <h3>FactCheck-AI</h3>
-                        <p>Haber doğrulama platformu.</p>
+            {/* ══════════════════════════════════════
+                FOOTER
+            ══════════════════════════════════════ */}
+            <footer className="bg-white pt-14 pb-10 border-t border-slate-100">
+                <div className="max-w-7xl mx-auto px-6 md:px-14 flex flex-col md:flex-row justify-between items-center gap-8 text-[9px] font-bold text-slate-400 uppercase tracking-[0.4em] font-mono">
+                    <div className="flex items-center gap-3">
+                        <ShieldCheck className="w-4 h-4 text-[#0F172A]" />
+                        <span>© 2026 FactCheck Intelligence Unit</span>
                     </div>
-                    <div className="footer-col">
-                        <h4>Platform</h4>
-                        <ul><li><Link href="/verify">Doğrulama</Link></li><li><Link href="/explore">Keşfet</Link></li><li><a href="#layers">Nasıl Çalışır</a></li></ul>
+                    <div className="flex gap-8">
+                        <Link href="/verify" className="hover:text-[#D97706] transition-colors">Verification_Lab</Link>
+                        <Link href="/explore" className="hover:text-[#D97706] transition-colors">Global_Archive</Link>
                     </div>
-                    <div className="footer-col">
-                        <h4>Şirket</h4>
-                        <ul><li><a href="#">Hakkımızda</a></li><li><a href="#">Blog</a></li><li><a href="#">İletişim</a></li></ul>
-                    </div>
-                    <div className="footer-col">
-                        <h4>Yasal</h4>
-                        <ul><li><a href="#">Gizlilik Politikası</a></li><li><a href="#">Kullanım Şartları</a></li><li><a href="#">KVKK</a></li></ul>
-                    </div>
-                </div>
-                <div className="footer-bottom">
-                    <span>© 2026 FactCheck-AI</span>
-                    <span>Türkiye</span>
+                    <span>Build: v14.0.2_Stable</span>
                 </div>
             </footer>
-        </>
+        </main>
     )
 }
