@@ -4,8 +4,8 @@ import sys
 from dotenv import load_dotenv
 load_dotenv()
 
-# Add current directory to path
-sys.path.append(os.getcwd())
+# Add parent directory to path to allow importing 'app'
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.search_provider import search_realtime_news
 import json

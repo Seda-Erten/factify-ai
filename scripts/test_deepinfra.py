@@ -4,8 +4,9 @@ from openai import AsyncOpenAI
 from dotenv import load_dotenv
 
 async def test_deepinfra():
-    load_dotenv(".env.local")
-    load_dotenv()
+    root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    load_dotenv(os.path.join(root_dir, ".env.local"))
+    load_dotenv(os.path.join(root_dir, ".env"))
     
     api_key = os.getenv("DEEPINFRA_API_KEY") or os.getenv("LLM_API_KEY")
     base_url = os.getenv("LLM_BASE_URL", "https://api.deepinfra.com/v1/openai")

@@ -82,15 +82,15 @@ export default function HeroScene() {
         // Ambient: slight blue-space ambient so dark side looks alive
         scene.add(new THREE.AmbientLight(0x1a2a4a, 1.4))
 
-        // Main sun — strong & warm
-        const sun = new THREE.DirectionalLight(0xfff5e0, 4.5)
-        sun.position.set(-280, 80, 340)
-        scene.add(sun)
+        // Soft ivory light from top left
+        const blushLight = new THREE.DirectionalLight(0xFFFDF0, 3.5)
+        blushLight.position.set(-280, 220, 340)
+        scene.add(blushLight)
 
-        // Soft blue back fill (Earth-shine)
-        const back = new THREE.DirectionalLight(0x3366aa, 0.35)
-        back.position.set(300, -80, -200)
-        scene.add(back)
+        // Soft gold light from bottom right
+        const azureLight = new THREE.DirectionalLight(0xE8CE90, 2.0)
+        azureLight.position.set(300, -80, -200)
+        scene.add(azureLight)
 
         /* ── Stars ── */
         const sp = new Float32Array(4000 * 3)
@@ -103,11 +103,12 @@ export default function HeroScene() {
 
         /* ── Earth group ── */
         const earthGroup = new THREE.Group()
-        // Grubu çok daha sağa kaydır
+        // Grubu çok daha sağa kaydır ve minicik aşağı indir (hassas ayar)
         earthGroup.position.x = 250
+        earthGroup.position.y = -10
         scene.add(earthGroup)
 
-        const RADIUS = 140
+        const RADIUS = 148
         const loader = new THREE.TextureLoader()
 
         /* ── Earth — real NASA texture ── */
@@ -162,56 +163,99 @@ export default function HeroScene() {
             })
         ))
 
+        /* ── Imaginary Rotation Axis (Görünürlük Kökten Çözüldü) ── */
+        const axisHeight = RADIUS * 2.8
+        const axisGeo = new THREE.CylinderGeometry(0.4, 0.4, axisHeight, 8)
+        const axisMat = new THREE.MeshBasicMaterial({
+            color: 0xB59954, // Daha koyu/doygun altın
+            transparent: true, 
+            opacity: 0.35, 
+            depthWrite: false
+        })
+        const axisMesh = new THREE.Mesh(axisGeo, axisMat)
+        earthGroup.add(axisMesh)
+
+        // Pole Markers (Glow - Daha Belirgin)
+        const poleGeo = new THREE.SphereGeometry(2.0, 16, 16)
+        const poleMat = new THREE.MeshBasicMaterial({ 
+            color: 0xB59954, 
+            transparent: true, 
+            opacity: 0.6,
+            depthWrite: false 
+        })
+        const northPole = new THREE.Mesh(poleGeo, poleMat)
+        northPole.position.y = RADIUS + 1.5
+        const southPole = new THREE.Mesh(poleGeo, poleMat)
+        southPole.position.y = -(RADIUS + 1.5)
+        earthGroup.add(northPole, southPole)
+
         /* ─────────────────────────────────────────────
-           City Markers — professional intelligence style
+           City Markers — professional radar/sonar style
         ───────────────────────────────────────────── */
-        interface MarkerSet { inner: THREE.Mesh; ringStatic: THREE.Mesh; ringPulse: THREE.Mesh; beacon: THREE.Mesh; idx: number }
+        interface MarkerSet { inner: THREE.Mesh; hitbox: THREE.Mesh; ringStatic: THREE.Mesh; ripples: THREE.Mesh[]; crosshair: THREE.Group; idx: number }
         const markers: MarkerSet[] = []
 
-        CITIES.forEach((city, idx) => {
-            const pos    = latLonToVec3(city.lat, city.lon, RADIUS + 1.5)
+            CITIES.forEach((city, idx) => {
+            const pos    = latLonToVec3(city.lat, city.lon, RADIUS + 1.2)
             const normal = pos.clone().normalize()
             const col    = VERDICT_COLOR[city.verdict]
 
-            // Bright glowing dot
+            // 1. Central High-Tech Dot (Büyütüldü)
             const inner = new THREE.Mesh(
-                new THREE.SphereGeometry(1.9, 12, 12),
+                new THREE.SphereGeometry(1.6, 16, 16),
                 new THREE.MeshBasicMaterial({ color: col })
             )
             inner.position.copy(pos)
             inner.userData = { cityIdx: idx }
             earthGroup.add(inner)
 
-            // Static sharp ring
+            // Hitbox (Tıklamayı Kolaylaştıran Görünmez Küre)
+            const hitbox = new THREE.Mesh(
+                new THREE.SphereGeometry(10, 8, 8),
+                new THREE.MeshBasicMaterial({ visible: false })
+            )
+            hitbox.position.copy(pos)
+            hitbox.userData = { cityIdx: idx }
+            earthGroup.add(hitbox)
+
+            // 2. Sharp Static Frame (Genişletildi)
             const ringStatic = new THREE.Mesh(
-                new THREE.RingGeometry(3.2, 4.0, 32),
-                new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })
+                new THREE.RingGeometry(3.5, 4.2, 32),
+                new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
             )
             ringStatic.position.copy(pos)
             ringStatic.lookAt(pos.clone().add(normal))
             earthGroup.add(ringStatic)
 
-            // Animated pulsing outer ring
-            const ringPulse = new THREE.Mesh(
-                new THREE.RingGeometry(5.5, 6.5, 32),
-                new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
-            )
-            ringPulse.position.copy(pos)
-            ringPulse.lookAt(pos.clone().add(normal))
-            earthGroup.add(ringPulse)
+            //  triple ripple range
+            const ripples: THREE.Mesh[] = []
+            for (let i = 0; i < 3; i++) {
+                const r = new THREE.Mesh(
+                    new THREE.RingGeometry(4.5, 5.0, 32),
+                    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+                )
+                r.position.copy(pos)
+                r.lookAt(pos.clone().add(normal))
+                r.userData = { offset: i * 0.33 }
+                earthGroup.add(r)
+                ripples.push(r)
+            }
 
-            // Vertical beacon light pillar
-            const beaconGeo = new THREE.CylinderGeometry(0.1, 1.5, 14, 16)
-            beaconGeo.translate(0, 7, 0) // Shift origin to base
-            const beaconMat = new THREE.MeshBasicMaterial({
-                color: col, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-            })
-            const beacon = new THREE.Mesh(beaconGeo, beaconMat)
-            beacon.position.copy(pos)
-            beacon.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal)
-            earthGroup.add(beacon)
+            // 4. Crosshair (+) (Büyütüldü)
+            const crosshair = new THREE.Group()
+            const lineMat = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.4 })
+            
+            const g1 = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-4, 0, 0), new THREE.Vector3(4, 0, 0)])
+            const l1 = new THREE.Line(g1, lineMat)
+            const g2 = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -4, 0), new THREE.Vector3(0, 4, 0)])
+            const l2 = new THREE.Line(g2, lineMat)
+            
+            crosshair.add(l1, l2)
+            crosshair.position.copy(pos)
+            crosshair.lookAt(pos.clone().add(normal))
+            earthGroup.add(crosshair)
 
-            markers.push({ inner, ringStatic, ringPulse, beacon, idx })
+            markers.push({ inner, hitbox, ringStatic, ripples, crosshair, idx })
         })
 
         /* ── Arc connections & data traffic ── */
@@ -236,7 +280,7 @@ export default function HeroScene() {
             const curve = new THREE.QuadraticBezierCurve3(va, mid, vb)
             earthGroup.add(new THREE.Line(
                 new THREE.BufferGeometry().setFromPoints(curve.getPoints(64)),
-                new THREE.LineBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.15 })
+                new THREE.LineBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.38 })
             ))
 
             // Travelling traffic particle
@@ -297,7 +341,7 @@ export default function HeroScene() {
         const onHover = (e: MouseEvent) => {
             toMouse(e)
             raycaster.setFromCamera(mouse2, camera)
-            const hits = raycaster.intersectObjects(markers.map(m => m.inner))
+            const hits = raycaster.intersectObjects(markers.map(m => m.hitbox))
             if (hits.length > 0) {
                 hoveredIdx = (hits[0].object as THREE.Mesh).userData.cityIdx as number
                 if (!isDragging) renderer.domElement.style.cursor = 'pointer'
@@ -310,9 +354,10 @@ export default function HeroScene() {
             if (dragDist > 5) return
             toMouse(e)
             raycaster.setFromCamera(mouse2, camera)
-            const hits = raycaster.intersectObjects(markers.map(m => m.inner))
+            const hits = raycaster.intersectObjects(markers.map(m => m.hitbox))
             if (hits.length > 0) {
                 const idx = (hits[0].object as THREE.Mesh).userData.cityIdx as number
+                console.log('Globe City Clicked:', CITIES[idx].name)
                 window.dispatchEvent(new CustomEvent('globeCityClick', {
                     detail: { city: CITIES[idx], x: e.clientX, y: e.clientY }
                 }))
@@ -355,28 +400,35 @@ export default function HeroScene() {
                 Math.sin(sa) * (RADIUS + 40)
             )
 
-            // Marker & Beacon animations
+            // Marker & Ripple animations
             const camLocal = camera.position.clone().sub(earthGroup.position)
-            markers.forEach(({ inner, ringStatic, ringPulse, beacon, idx }) => {
+            markers.forEach(({ inner, ringStatic, ripples, crosshair, idx }) => {
                 const isHov = hoveredIdx === idx
-                inner.scale.setScalar(THREE.MathUtils.lerp(inner.scale.x, isHov ? 2.2 : 1.0, 0.15))
+                inner.scale.setScalar(THREE.MathUtils.lerp(inner.scale.x, isHov ? 2.5 : 1.0, 0.15))
 
                 const ms = ringStatic.material as THREE.MeshBasicMaterial
-                ms.opacity = THREE.MathUtils.lerp(ms.opacity, isHov ? 1.0 : 0.65, 0.12)
+                ms.opacity = THREE.MathUtils.lerp(ms.opacity, isHov ? 1.0 : 0.7, 0.12)
 
-                const mp = ringPulse.material as THREE.MeshBasicMaterial
-                mp.opacity = isHov ? 0.65 : 0.12 + Math.sin(t * 2.3 + idx * 0.85) * 0.09
-                ringPulse.scale.setScalar(isHov ? 1.12 : 1.0 + Math.sin(t * 2.3 + idx * 0.85) * 0.22)
+                // Ripple Logic
+                ripples.forEach((r, ri) => {
+                    const rm = r.material as THREE.MeshBasicMaterial
+                    const offset = r.userData.offset
+                    let progress = (t * 0.8 + offset) % 1.0
+                    
+                    const scale = 1.0 + progress * 3.5
+                    r.scale.setScalar(isHov ? scale * 1.2 : scale)
+                    rm.opacity = (1.0 - progress) * (isHov ? 0.6 : 0.3)
+                })
 
-                const mb = beacon.material as THREE.MeshBasicMaterial
-                mb.opacity = THREE.MathUtils.lerp(mb.opacity, isHov ? 0.45 : 0.12, 0.1)
-                // Beacon scales up when hovered, slowly bounces normally
-                const targetScaleY = isHov ? 1.6 : 1.0 + Math.sin(t * 1.5 + idx) * 0.2
-                beacon.scale.y = THREE.MathUtils.lerp(beacon.scale.y, targetScaleY, 0.1)
+                if (crosshair) {
+                    crosshair.rotation.z += 0.01 // Subtle rotation
+                    crosshair.scale.setScalar(isHov ? 1.4 : 1.0)
+                }
 
                 // Always face camera
                 ringStatic.lookAt(camLocal)
-                ringPulse.lookAt(camLocal)
+                crosshair.lookAt(camLocal)
+                ripples.forEach(r => r.lookAt(camLocal))
             })
 
             // Run data traffic

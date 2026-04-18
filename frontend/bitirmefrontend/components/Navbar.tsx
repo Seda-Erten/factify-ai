@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '../utils/supabase'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Shield, User, LogOut, Menu, X, ChevronDown, BookOpen, Activity } from 'lucide-react'
+import { Shield, User, LogOut, Menu, X, ChevronDown, BookOpen, Activity, LayoutDashboard } from 'lucide-react'
 
 import { usePathname } from 'next/navigation'
 
@@ -20,10 +20,19 @@ export default function Navbar() {
     const [password, setPassword] = useState('')
     const [authLoading, setAuthLoading] = useState(false)
     const [authError, setAuthError] = useState<string | null>(null)
+    const [isRegisterMode, setIsRegisterMode] = useState(false)
 
-    // Adaptive Theme Logic
+    // Adaptive Theme Logic:
+    // Homepage and Explore are Light. Verify is Dark.
     const isHomePage = pathname === '/'
-    const isDark = isHomePage && !isScrolled
+    const isVerifyPage = pathname === '/verify'
+    const isExplorePage = pathname === '/explore'
+    
+    // isDark means: Is the background behind the navbar currently dark?
+    // In our new architecture, ONLY the Verify page (Forensic Workstation) was considered dark,
+    // but we have transitioned all pages to a professional Light/Champagne theme for consistency.
+    // However, if we still have any dark pages, we handle them here.
+    const isDark = isVerifyPage && !isScrolled && false // Set to false because everything is light now
 
     useEffect(() => {
         supabase.auth.getSession().then(({ data: { session } }) => {
@@ -40,12 +49,22 @@ export default function Navbar() {
         }
     }, [])
 
-    const handleLogin = async (e: React.FormEvent) => {
+    const handleAuth = async (e: React.FormEvent) => {
         e.preventDefault()
         setAuthLoading(true); setAuthError(null)
-        const { error } = await supabase.auth.signInWithPassword({ email, password })
-        if (error) setAuthError(error.message)
-        else setIsLoginModalOpen(false)
+        
+        if (isRegisterMode) {
+            const { error } = await supabase.auth.signUp({ email, password })
+            if (error) setAuthError(error.message)
+            else {
+                alert('Kayıt başarılı! Lütfen e-postanızı doğrulayın.')
+                setIsLoginModalOpen(false)
+            }
+        } else {
+            const { error } = await supabase.auth.signInWithPassword({ email, password })
+            if (error) setAuthError(error.message)
+            else setIsLoginModalOpen(false)
+        }
         setAuthLoading(false)
     }
 
@@ -119,6 +138,23 @@ export default function Navbar() {
                                                 <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mb-1">Akredite Birim</p>
                                                 <p className="text-xs text-[#0A192F] truncate font-bold">{user.email}</p>
                                             </div>
+                                            
+                                            <Link 
+                                                href="/dashboard"
+                                                onClick={() => setIsDropdownOpen(false)}
+                                                className="w-full flex items-center gap-3 px-5 py-4 text-[#0A192F] hover:bg-slate-50 transition-colors text-[10px] font-bold uppercase tracking-widest border-b border-slate-50"
+                                            >
+                                                <LayoutDashboard className="w-4 h-4 text-[#D97706]" /> Kontrol Paneli
+                                            </Link>
+
+                                            <Link 
+                                                href="/profile"
+                                                onClick={() => setIsDropdownOpen(false)}
+                                                className="w-full flex items-center gap-3 px-5 py-4 text-[#0A192F] hover:bg-slate-50 transition-colors text-[10px] font-bold uppercase tracking-widest border-b border-slate-50"
+                                            >
+                                                <User className="w-4 h-4 text-[#D97706]" /> Profil Ayarları
+                                            </Link>
+
                                             <button 
                                                 onClick={() => supabase.auth.signOut()}
                                                 className="w-full flex items-center gap-3 px-5 py-4 text-red-600 hover:bg-red-50 transition-colors text-[10px] font-bold uppercase tracking-widest"
@@ -132,14 +168,14 @@ export default function Navbar() {
                         ) : (
                             <div className="flex items-center gap-8">
                                 <button 
-                                    onClick={() => setIsLoginModalOpen(true)}
+                                    onClick={() => { setIsRegisterMode(false); setIsLoginModalOpen(true); }}
                                     className={`hidden md:block text-[11px] font-bold tracking-widest uppercase transition-colors 
                                         ${isDark ? 'text-white/60 hover:text-white' : 'text-[#0A192F]/60 hover:text-[#D97706]'}`}
                                 >
                                     Login
                                 </button>
                                 <button 
-                                    onClick={() => setIsLoginModalOpen(true)}
+                                    onClick={() => { setIsRegisterMode(true); setIsLoginModalOpen(true); }}
                                     className={`px-10 py-3.5 text-[11px] font-bold tracking-[0.3em] uppercase transition-all shadow-lg hover:scale-105 active:scale-95
                                         ${isDark ? 'bg-white text-[#0A192F] hover:bg-[#D97706] hover:text-white' : 'bg-[#0A192F] text-white hover:bg-[#D97706]'}`}
                                 >
@@ -209,8 +245,12 @@ export default function Navbar() {
                                 <div className="inline-flex p-4 bg-slate-50 border border-slate-100 rounded-sm mb-6">
                                     <Shield className="w-8 h-8 text-[#09090B]" />
                                 </div>
-                                <h2 className="text-3xl font-bold font-serif text-[#09090B] mb-2">Akreditasyon</h2>
-                                <p className="text-slate-400 text-[10px] font-bold uppercase tracking-[0.2em] italic">Bağımsız Haber Analizi Yetkilendirmesi</p>
+                                <h2 className="text-3xl font-bold font-serif text-[#09090B] mb-2">
+                                    {isRegisterMode ? 'Yeni Kayıt' : 'Akreditasyon'}
+                                </h2>
+                                <p className="text-slate-400 text-[10px] font-bold uppercase tracking-[0.2em] italic">
+                                    {isRegisterMode ? 'Bağımsız Analist Topluluğuna Katılın' : 'Bağımsız Haber Analizi Yetkilendirmesi'}
+                                </p>
                             </div>
 
                             {authError && (
@@ -219,11 +259,12 @@ export default function Navbar() {
                                 </div>
                             )}
 
-                            <div className="space-y-4 text-left">
+                            <form onSubmit={handleAuth} className="space-y-4 text-left">
                                 <div>
                                     <label className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 block">Resmi E-posta Adresi</label>
                                     <input 
                                         type="email" 
+                                        required
                                         className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-none text-[#09090B] outline-none focus:border-[#D97706] transition-all text-sm font-bold placeholder:text-slate-400"
                                         placeholder="ornek@haber.com"
                                         value={email}
@@ -234,21 +275,31 @@ export default function Navbar() {
                                     <label className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 block">Şifreleme</label>
                                     <input 
                                         type="password" 
+                                        required
                                         className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-none text-[#09090B] outline-none focus:border-[#D97706] transition-all text-sm font-bold placeholder:text-slate-400"
                                         placeholder="••••••••"
                                         value={password}
                                         onChange={e => setPassword(e.target.value)}
                                     />
                                 </div>
-                            </div>
 
-                            <button 
-                                onClick={handleLogin}
-                                disabled={authLoading}
-                                className="w-full mt-10 py-5 bg-[#09090B] hover:bg-[#D97706] disabled:opacity-50 text-white text-xs font-bold tracking-[0.4em] uppercase transition-all shadow-md"
-                            >
-                                {authLoading ? 'Veritabanı Sorgulanıyor...' : 'Sisteme Bağlan'}
-                            </button>
+                                <button 
+                                    type="submit"
+                                    disabled={authLoading}
+                                    className="w-full mt-6 py-5 bg-[#09090B] hover:bg-[#D97706] disabled:opacity-50 text-white text-xs font-bold tracking-[0.4em] uppercase transition-all shadow-md"
+                                >
+                                    {authLoading ? 'Veritabanı Sorgulanıyor...' : (isRegisterMode ? 'Hesap Oluştur' : 'Sisteme Bağlan')}
+                                </button>
+                            </form>
+
+                            <div className="mt-8 pt-6 border-t border-slate-50">
+                                <button 
+                                    onClick={() => setIsRegisterMode(!isRegisterMode)}
+                                    className="text-[10px] font-bold text-slate-400 hover:text-[#D97706] uppercase tracking-widest transition-colors"
+                                >
+                                    {isRegisterMode ? 'Zaten hesabınız var mı? Giriş Yapın' : 'Henüz hesabınız yok mu? Kayıt Olun'}
+                                </button>
+                            </div>
                         </motion.div>
                     </div>
                 )}

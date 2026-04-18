@@ -42,56 +42,80 @@ def extract_dates_from_text(text: str) -> list:
 def calculate_temporal_relevance(news_date_str: str, query_text: str) -> float:
     """
     Haberin tarihlerini sorgu bağlamıyla bilimsel olarak eşleştirir.
+    - Göreceli tarihleri (Örn: '4 saat önce', 'Dün') parse eder.
     - Belirli bir yıl sorgulanıyorsa o yıla ait haberleri ödüllendirir.
-    - Güncel bir konuysa (asgari ücret, fiyat vb.) yeniliği ödüllendirir.
-    - Sabit konularda zamansal kaybı minimize eder.
     """
     if not news_date_str:
         return 0.5
         
     try:
-        # Haberin tarihini parse et
-        if news_date_str.endswith('Z'):
-            news_date = datetime.fromisoformat(news_date_str[:-1])
-        else:
-            news_date = datetime.fromisoformat(news_date_str.replace('Z', '+00:00'))
+        news_date = None
+        now = datetime.now()
         
-        current_year = datetime.now().year
+        # 1. Göreceli Tarih İşleme (Turkish Serper/Google News formats)
+        date_lower = news_date_str.lower()
+        if "saat önce" in date_lower:
+            hours = int(re.search(r'(\d+)', date_lower).group(1))
+            from datetime import timedelta
+            news_date = now - timedelta(hours=hours)
+        elif "dakika önce" in date_lower:
+            minutes = int(re.search(r'(\d+)', date_lower).group(1))
+            from datetime import timedelta
+            news_date = now - timedelta(minutes=minutes)
+        elif "gün önce" in date_lower:
+            days = int(re.search(r'(\d+)', date_lower).group(1))
+            from datetime import timedelta
+            news_date = now - timedelta(days=days)
+        elif "dün" in date_lower:
+            from datetime import timedelta
+            news_date = now - timedelta(days=1)
+        
+        # 2. ISO ve Standart Formatlar
+        if not news_date:
+            try:
+                if news_date_str.endswith('Z'):
+                    news_date = datetime.fromisoformat(news_date_str[:-1])
+                else:
+                    news_date = datetime.fromisoformat(news_date_str.replace('Z', '+00:00'))
+            except:
+                # Fallback: Sadece yılı bulmaya çalış
+                year_match = re.search(r'\b(20\d{2})\b', news_date_str)
+                if year_match:
+                    news_date = datetime(year=int(year_match.group(1)), month=1, day=1)
+
+        if not news_date:
+            return 0.5
+            
+        current_year = now.year
         news_year = news_date.year
         
-        # 1. Sorgu içinde belirli bir yıl var mı kontrol et (Örn: "2022 yılında...")
+        # Sorgu içinde belirli bir yıl var mı kontrol et
         query_years = re.findall(r'\b(20\d{2})\b', query_text)
         if query_years:
             target_year = int(query_years[0])
-            # Eğer haber hedef yıldaysa tam puan
             if news_year == target_year:
                 return 1.0
-            # Eğer haber hedef yıldan uzaksa puan düşür
             diff = abs(news_year - target_year)
             return max(0.1, 1.0 - (diff * 0.3))
 
-        # 2. Değişken/Güncel konu tespiti (Volatile topics)
-        volatile_keywords = ["fiyat", "asgari", "maaş", "dolar", "euro", "kur", "enflasyon", "faiz", "borsa", "güncel", "son durum"]
+        # Değişken/Güncel konu tespiti
+        volatile_keywords = ["fiyat", "asgari", "maaş", "dolar", "euro", "kur", "enflasyon", "faiz", "borsa", "güncel", "son durum", "saldırı", "patlama", "deprem"]
         is_volatile = any(k in query_text.lower() for k in volatile_keywords)
         
-        days_diff = (datetime.now().date() - news_date.date()).days
+        days_diff = (now.date() - news_date.date()).days
         
         if is_volatile:
-            # Güncel konularda sert düşüş (Recency decay)
-            if days_diff <= 30: return 1.0
-            elif days_diff <= 90: return 0.8
-            elif days_diff <= 180: return 0.5
-            elif days_diff <= 365: return 0.3
+            if days_diff <= 7: return 1.0     # Son 1 hafta altın değerinde
+            elif days_diff <= 30: return 0.9
+            elif days_diff <= 180: return 0.4
             else: return 0.1
         else:
-            # Sabit konularda yumuşak düşüş
             if days_diff <= 365: return 1.0
             elif days_diff <= 365 * 2: return 0.9
-            elif days_diff <= 365 * 5: return 0.8
-            else: return 0.7 # 5 yıldan eski ama hala otorite olabilir
+            else: return 0.7
 
     except Exception as e:
-        print(f"Temporal Relevance Error: {e}")
+        print(f"Temporal Relevance Error (Fallback 0.5): {e}")
         return 0.5
 
 def get_source_credibility(source_name: str) -> float:

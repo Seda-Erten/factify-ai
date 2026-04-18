@@ -1,183 +1,242 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Shield, Share2, Link as LinkIcon, ChevronDown, CheckCircle2, XCircle, AlertTriangle, Zap, ArrowLeft, MoreHorizontal, Sparkles, FileText, Globe } from 'lucide-react'
+import { 
+    CheckCircle2, XCircle, AlertTriangle, Search, 
+    Filter, Activity, Cpu, ArrowRight, TrendingUp, Sparkles,
+    Compass, PlayCircle, Share2, MessageSquare, Heart, Database, Share,
+    Layers, Layout, Globe
+} from 'lucide-react'
+import { useAuth } from '../../contexts/AuthContext'
+import { getExploreNews, getCategoryPlaceholder } from '../../utils/supabase-helpers'
 
-const REPORTS_FEED = [
-    {
-        id: 1,
-        sourceType: 'RESMİ RAPOR',
-        title: 'Merkez Bankası Dijital Ekonomi Strateji Belgesi',
-        desc: 'Para politikalarındaki dijitalleşme süreci ve yeni nesil finans teknolojileri üzerine hazırlanan kapsamlı teknik analiz.',
-        img: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&q=80',
-        evidence: '24',
-        exactScore: 99,
-        verdict: 'DOĞRULANDI'
-    },
-    {
-        id: 2,
-        sourceType: 'TEKNİK ANALİZ',
-        title: 'Kuantum İşleme Hızlarında Yeni Küresel Rekor',
-        desc: 'Yarı iletken endüstrisindeki yeni buluşların siber güvenlik protokolleri üzerindeki etkileri ve doğrulanmış laboratuvar sonuçları.',
-        img: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&q=80',
-        evidence: '42',
-        exactScore: 96,
-        verdict: 'DOĞRULANDI'
-    },
-    {
-        id: 3,
-        sourceType: 'HABER ANALİZİ',
-        title: 'Küresel İklim Paktı: Sosyal Medya İddiaları',
-        desc: 'Zirve sonrası yayılan taslak metin iddialarının resmi kaynaklar ve akademik yayınlarla karşılaştırmalı analizi.',
-        img: 'https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=800&q=80',
-        evidence: '9',
-        exactScore: 56,
-        verdict: 'TARTIŞMALI'
-    },
-]
+export default function ExploreFeedPage() {
+    const { user } = useAuth()
+    const [searchTerm, setSearchTerm] = useState('')
+    const [activeTab, setActiveTab] = useState('Sana Özel')
+    const [newsItems, setNewsItems] = useState<any[]>([])
+    const [mounted, setMounted] = useState(false)
+    const [loading, setLoading] = useState(true)
 
-export default function ExplorePage() {
-    const [activeIndex, setActiveIndex] = useState(0)
-    const containerRef = useRef<HTMLDivElement>(null)
+    useEffect(() => {
+        setMounted(true)
+        fetchNews()
+    }, [activeTab, searchTerm])
 
-    const handleScroll = () => {
-        if (!containerRef.current) return
-        const { scrollTop, clientHeight } = containerRef.current
-        const index = Math.round(scrollTop / clientHeight)
-        if (index !== activeIndex) setActiveIndex(index)
+    const fetchNews = async () => {
+        setLoading(true)
+        const dbCategory = activeTab === 'Sana Özel' ? 'HEPSİ' : activeTab
+        const { data } = await getExploreNews(dbCategory, searchTerm)
+        
+        if (data) {
+            let processedData = data
+            if (activeTab === 'Sana Özel') {
+                processedData = data.sort(() => 0.5 - Math.random())
+            }
+            setNewsItems(processedData)
+        }
+        setLoading(false)
     }
 
-    const activeReport = REPORTS_FEED[activeIndex] || REPORTS_FEED[0]
-    
-    const getVerdictStyle = (v: string) => {
-        if (v === 'DOĞRULANDI') return { color: 'text-emerald-700', border: 'border-emerald-700', bg: 'bg-emerald-50', icon: <CheckCircle2 /> }
-        if (v === 'YALANLANDI') return { color: 'text-red-700', border: 'border-red-700', bg: 'bg-red-50', icon: <XCircle /> }
-        return { color: 'text-amber-700', border: 'border-amber-700', bg: 'bg-amber-50', icon: <AlertTriangle /> }
-    }
+    const categories = ['POLİTİKA', 'EKONOMİ', 'TEKNOLOJİ', 'SAĞLIK', 'BİLİM', 'GÜNDEM']
+
+    if (!mounted) return null
 
     return (
-        <div className="relative h-screen w-full bg-[#FAF9F6] overflow-hidden flex justify-center selection:bg-[#D97706]/20">
-            
-            {/* Background dynamic soft blur - Minimal and High-End */}
-            <AnimatePresence mode="wait">
-                <motion.div 
-                    key={activeIndex}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 0.05 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 1.5 }}
-                    className="absolute inset-0 z-0 bg-cover bg-center blur-[120px] scale-110 grayscale"
-                    style={{ backgroundImage: `url(${activeReport.img})` }}
-                />
-            </AnimatePresence>
+        <main className="h-screen w-full overflow-hidden bg-[#FDFCFB] selection:bg-[#D4B773]/50 selection:text-[#2C2C3E] relative flex flex-col pt-20">
+            {/* BRAND CHAMPAGNE GOLD BACKGROUND */}
+            <div className="fixed inset-0 z-0 bg-gradient-to-br from-[#FFFDF0]/80 via-[#FDF0CA]/80 to-[#E8CE90]/80 opacity-60 pointer-events-none" />
+            <div className="fixed inset-0 z-0" style={{ 
+                background: 'radial-gradient(circle at 10% 40%, rgba(245, 230, 200, 0.4), transparent 50%), radial-gradient(circle at 90% 70%, rgba(212, 183, 115, 0.4), transparent 50%)',
+                filter: 'blur(80px)'
+            }} />
 
-            {/* Back Button - Editorial Style */}
-            <div className="absolute top-10 left-10 z-[60]">
-                <Link href="/" className="p-4 bg-white border-2 border-[#09090B] hover:bg-[#09090B] hover:text-white transition-all block group shadow-editorial">
-                    <ArrowLeft className="w-6 h-6" />
-                </Link>
-            </div>
-
-            {/* Vertical Feed Container */}
-            <div ref={containerRef} onScroll={handleScroll} className="relative z-10 h-screen w-full max-w-[480px] overflow-y-scroll snap-y snap-mandatory scrollbar-none">
-                {REPORTS_FEED.map((report, idx) => {
-                    const style = getVerdictStyle(report.verdict)
-                    return (
-                        <div key={report.id} className="h-screen w-full snap-start relative flex flex-col justify-end p-8 pb-32">
-                            {/* Card Frame - Digital Journal Aesthetic */}
-                            <div className="absolute inset-2 z-[-1] overflow-hidden border-2 border-[#09090B] bg-white shadow-editorial">
-                                <img src={report.img} alt={report.title} className="w-full h-full object-cover filter grayscale contrast-125" />
-                                <div className="absolute inset-0 bg-gradient-to-t from-[#09090B] via-[#09090B]/30 to-transparent" />
+            <div className="flex-1 max-w-[1600px] mx-auto w-full px-2 sm:px-4 md:px-8 relative z-10 flex flex-col lg:flex-row gap-6 h-full overflow-hidden pb-4">
+                
+                {/* LEFT SIDEBAR - CLEAN & REFINED */}
+                <aside className="lg:w-[320px] xl:w-[360px] flex-shrink-0 h-full overflow-y-auto no-scrollbar py-6 hidden lg:block">
+                    <div className="bg-white/60 backdrop-blur-3xl border border-white p-8 rounded-[3rem] shadow-[0_30px_60px_rgb(0,0,0,0.03)] min-h-full flex flex-col">
+                        
+                        {/* Search */}
+                        <div className="bg-white border border-slate-100 p-2 rounded-full shadow-sm focus-within:ring-8 ring-[#B59954]/5 transition-all flex items-center mb-10">
+                            <div className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100 shadow-inner">
+                                <Search className="w-4 h-4 text-[#B59954]" />
                             </div>
-
-                            {/* Content Lower - Professional Typography */}
-                            <div className="relative z-20 flex gap-8 items-end">
-                                <div className="flex-1 pb-4">
-                                    <motion.div 
-                                        initial={{ y: 20, opacity: 0 }}
-                                        whileInView={{ y: 0, opacity: 1 }}
-                                        transition={{ duration: 0.6 }}
-                                    >
-                                        <div className="flex items-center gap-3 mb-6">
-                                            <span className="text-[9px] font-bold text-white bg-[#D97706] px-5 py-2 uppercase tracking-[0.3em] font-body">{report.sourceType}</span>
-                                            <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                                        </div>
-                                        <h2 className="text-3xl font-bold font-serif text-white leading-tight mb-6 tracking-tight">{report.title}</h2>
-                                        <p className="text-sm text-white/80 line-clamp-3 mb-2 font-medium leading-relaxed italic pr-6 pb-4 border-b border-white/10">"{report.desc}"</p>
-                                    </motion.div>
-                                </div>
-
-                                {/* Actions - Sharp Tech Interface */}
-                                <div className="flex flex-col gap-6 items-center pb-6">
-                                    <motion.div 
-                                        whileHover={{ scale: 1.1 }}
-                                        className="w-16 h-16 flex flex-col items-center justify-center bg-white border-2 border-[#09090B] text-[#09090B] shadow-lg"
-                                    >
-                                        <span className="text-2xl font-bold font-serif leading-none tracking-tighter">%{report.exactScore}</span>
-                                        <span className="text-[8px] font-bold text-slate-600 uppercase tracking-tighter mt-1">TRUST</span>
-                                    </motion.div>
-
-                                    <button className="flex flex-col items-center gap-2 group">
-                                        <div className="w-12 h-12 bg-white/10 border border-white/20 flex items-center justify-center group-hover:bg-[#D97706] transition-all">
-                                            <LinkIcon className="w-5 h-5 text-white" />
-                                        </div>
-                                        <span className="text-[8px] font-bold text-white/50 tracking-[0.2em] group-hover:text-white transition-colors uppercase">{report.evidence} REF</span>
-                                    </button>
-
-                                    <button className="flex flex-col items-center gap-2 group">
-                                        <div className="w-12 h-12 bg-white/10 border border-white/20 flex items-center justify-center group-hover:bg-[#09090B] transition-all">
-                                            <Share2 className="w-5 h-5 text-white" />
-                                        </div>
-                                        <span className="text-[8px] font-bold text-white/50 tracking-[0.2em] uppercase">SHARE</span>
-                                    </button>
-
-                                    <Link href={`/verify?text=${encodeURIComponent(report.title)}`} className="mt-4 flex flex-col items-center gap-2 group">
-                                        <div className="w-14 h-14 bg-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-all border-2 border-[#09090B]">
-                                            <FileText className="w-6 h-6 text-[#09090B]" />
-                                        </div>
-                                        <span className="text-[8px] font-bold text-white uppercase tracking-[0.3em] group-hover:text-[#D97706] transition-colors mt-2">REPORT</span>
-                                    </Link>
-                                </div>
-                            </div>
-
-                            {/* Verdict Stamp - Forensic News Stamp Style */}
-                            <AnimatePresence>
-                                {idx === activeIndex && (
-                                    <motion.div 
-                                        initial={{ scale: 2, opacity: 0, rotate: -10 }}
-                                        animate={{ scale: 1, opacity: 1, rotate: -5 }}
-                                        transition={{ type: "spring", stiffness: 100, damping: 20, delay: 0.5 }}
-                                        className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[45] pointer-events-none px-10 py-6 border-[6px] ${style.border} ${style.bg} shadow-2xl backdrop-blur-md`}
-                                    >
-                                        <div className="flex flex-col items-center">
-                                            <div className={`mb-2 scale-[1.5] ${style.color}`}>{style.icon}</div>
-                                            <span className={`text-4xl font-bold font-serif ${style.color} uppercase tracking-tighter`}>{report.verdict}</span>
-                                        </div>
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
+                            <input 
+                                type="text"
+                                placeholder="Gündemde ara..."
+                                className="w-full py-2 px-4 bg-transparent outline-none text-sm font-bold text-[#2D2D44] placeholder:text-slate-300"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                            />
                         </div>
-                    )
-                })}
-            </div>
 
-            {/* Scroll Indicator - High Contrast Editorial */}
-            <div className="absolute right-10 top-1/2 -translate-y-1/2 flex flex-col gap-4 opacity-50">
-                {REPORTS_FEED.map((_, i) => (
-                    <motion.div 
-                        key={i} 
-                        initial={false}
-                        animate={{ height: i === activeIndex ? 40 : 8, backgroundColor: i === activeIndex ? '#09090B' : '#CBD5E1' }}
-                        className="w-1.5 transition-all duration-700" 
-                    />
-                ))}
+                        <div className="flex-1">
+                            <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] mb-4 px-4">Akış Tipi</h3>
+                            <button 
+                                onClick={() => setActiveTab('Sana Özel')}
+                                className={`w-full flex items-center gap-4 px-6 py-4 rounded-2xl transition-all mb-8 shadow-sm ${activeTab === 'Sana Özel' ? 'bg-[#B59954] text-white shadow-[#B59954]/20 scale-[1.02]' : 'bg-white/40 text-[#2C2C3E] hover:bg-white border border-slate-100'}`}
+                            >
+                                <Sparkles className={`w-5 h-5 ${activeTab === 'Sana Özel' ? 'text-white' : 'text-[#B59954]'}`} />
+                                <span className="font-black text-[13px] tracking-widest uppercase">Size Özel</span>
+                            </button>
+
+                            <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] mb-4 px-4">Kategoriler</h3>
+                            <div className="space-y-1.5">
+                                {categories.map((cat) => (
+                                    <button 
+                                        key={cat}
+                                        onClick={() => setActiveTab(cat)}
+                                        className={`w-full flex items-center justify-between px-6 py-3.5 rounded-2xl transition-all font-bold text-[13px] ${activeTab === cat ? 'bg-white text-[#B59954] shadow-sm border border-slate-100 scale-[1.02]' : 'text-slate-500 hover:bg-white/60 hover:text-[#2C2C3E]'}`}
+                                    >
+                                        <div className="flex items-center gap-4">
+                                            <div className={`w-2 h-2 rounded-full ${activeTab === cat ? 'bg-[#B59954]' : 'bg-slate-200'}`} />
+                                            {cat}
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="mt-10 pt-8 border-t border-slate-200">
+                            <div className="bg-[#B59954]/5 p-6 rounded-3xl border border-[#B59954]/10">
+                                <Layout className="w-5 h-5 text-[#B59954] mb-3" />
+                                <h4 className="font-black text-[#2D2D44] text-[11px] uppercase tracking-widest mb-1">Akıllı Akış</h4>
+                                <p className="text-[10px] text-slate-500 font-bold leading-relaxed">
+                                    Size en uygun haberler yapay zeka tarafından gerçek zamanlı olarak derlenmiştir.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+
+                {/* MIDDLE COLUMN - REELS/TIKTOK FEED */}
+                <section className="flex-1 w-full h-full relative py-6 flex justify-center">
+                    {/* Mobile menu */}
+                    <div className="lg:hidden absolute top-4 left-0 right-0 z-50 px-4 overflow-x-auto no-scrollbar flex items-center gap-2 pb-2">
+                        <button 
+                            onClick={() => setActiveTab('Sana Özel')}
+                            className={`flex-shrink-0 px-5 py-2.5 rounded-full text-[10px] font-black tracking-widest uppercase transition-all shadow-md ${activeTab === 'Sana Özel' ? 'bg-[#B59954] text-white' : 'bg-white/90 text-slate-500 border border-slate-100'}`}
+                        >
+                            Size Özel
+                        </button>
+                        {categories.map((cat) => (
+                            <button 
+                                key={cat}
+                                onClick={() => setActiveTab(cat)}
+                                className={`flex-shrink-0 px-5 py-2.5 rounded-full text-[10px] font-black tracking-widest uppercase transition-all shadow-md ${activeTab === cat ? 'bg-white text-[#B59954] border-2 border-[#B59954]' : 'bg-white/60 text-slate-400 border border-slate-200'}`}
+                            >
+                                {cat}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="w-full max-w-[540px] h-full overflow-y-auto snap-y snap-mandatory no-scrollbar rounded-[3.5rem]" style={{ scrollBehavior: 'smooth' }}>
+                        {loading ? (
+                            <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-white/40 border border-white rounded-[3.5rem] animate-pulse">
+                                <div className="w-12 h-12 border-4 border-[#B59954] border-t-transparent rounded-full animate-spin" />
+                            </div>
+                        ) : newsItems.length === 0 ? (
+                            <div className="w-full h-full flex flex-col items-center justify-center bg-white/40 border border-white rounded-[3.5rem] snap-center">
+                                <Activity className="w-16 h-16 text-slate-200 mb-6" />
+                                <span className="text-[11px] font-black text-slate-400 uppercase tracking-[0.4em]">Üzgünüz, henüz içerik yok</span>
+                            </div>
+                        ) : (
+                            <AnimatePresence>
+                                {newsItems.map((item) => (
+                                    <div key={item.id} className="w-full h-[calc(100vh-140px)] snap-start snap-always flex items-center justify-center p-2 lg:p-0 mb-8 relative">
+                                        
+                                        {/* CARD */}
+                                        <div className="w-full h-full bg-slate-50 relative rounded-[3rem] overflow-hidden shadow-[0_40px_80px_rgb(0,0,0,0.1)] border border-white group">
+                                            
+                                            {/* Media */}
+                                            <div className="absolute inset-0 grayscale-[0.2] transition-all duration-700 group-hover:scale-110 group-hover:grayscale-0">
+                                                <img 
+                                                    src={item.image_url || getCategoryPlaceholder(item.category)} 
+                                                    alt={item.title} 
+                                                    className="w-full h-full object-cover" 
+                                                />
+                                                <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/80" />
+                                            </div>
+
+                                            {/* Top Info */}
+                                            <div className="absolute top-8 left-8 right-8 flex justify-between items-start z-20">
+                                                <div className="flex items-center gap-3 bg-white/10 backdrop-blur-xl px-4 py-2 rounded-2xl border border-white/20 shadow-2xl">
+                                                    <div className="w-6 h-6 rounded-full bg-white flex items-center justify-center shadow-sm">
+                                                        <Globe className="w-3.5 h-3.5 text-[#B59954]" />
+                                                    </div>
+                                                    <span className="text-[10px] text-white font-black uppercase tracking-widest">{item.sources?.name || 'FactCheck News'}</span>
+                                                </div>
+
+                                                <div className="flex items-center gap-3 bg-white/95 backdrop-blur-3xl px-5 py-2.5 rounded-2xl shadow-xl border border-white">
+                                                    {item.verdict === 'DOĞRULANDI' ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : 
+                                                     item.verdict === 'YANILTICI' ? <XCircle className="w-4 h-4 text-rose-500" /> : 
+                                                     <AlertTriangle className="w-4 h-4 text-[#B59954]" />}
+                                                    <span className={`text-[10px] font-black uppercase tracking-widest ${
+                                                        item.verdict === 'DOĞRULANDI' ? 'text-emerald-600' : 
+                                                        item.verdict === 'YANILTICI' ? 'text-rose-600' : 'text-[#B59954]'
+                                                    }`}>
+                                                        {item.verdict || 'İNCELENİYOR'}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            {/* Bottom Content */}
+                                            <div className="absolute bottom-0 left-0 right-20 p-8 md:p-12 z-20">
+                                                <span className="inline-block px-4 py-1.5 bg-[#B59954] text-white text-[10px] font-black uppercase tracking-widest rounded-full mb-4 shadow-xl shadow-[#B59954]/30">
+                                                    {item.category || 'GÜNDEM'}
+                                                </span>
+                                                
+                                                <h3 className="text-3xl md:text-4xl font-black text-white mb-4 leading-tight drop-shadow-2xl">
+                                                    {item.title}
+                                                </h3>
+                                                
+                                                <p className="text-white/80 font-medium text-base md:text-lg line-clamp-3 mb-8 leading-relaxed drop-shadow-md">
+                                                    {item.content || 'Yapay zeka analiz raporu hazırlanıyor...'}
+                                                </p>
+
+                                                <Link 
+                                                    href={`/verify?text=${encodeURIComponent(item.title)}`}
+                                                    className="w-full py-5 bg-white hover:bg-[#D4B773] hover:text-white text-[#2C2C3E] font-black text-[11px] uppercase tracking-[0.3em] rounded-[2rem] transition-all flex items-center justify-center gap-3 shadow-2xl active:scale-95 translate-y-2 group-hover:translate-y-0 opacity-0 group-hover:opacity-100 duration-500"
+                                                >
+                                                    <Search className="w-4 h-4" /> Detaylar ve Analizi Gör
+                                                </Link>
+                                            </div>
+
+                                            {/* Floating Menu */}
+                                            <div className="absolute bottom-12 right-6 z-30 flex flex-col gap-6 items-center">
+                                                <button className="group flex flex-col items-center gap-2">
+                                                    <div className="w-14 h-14 rounded-full bg-white/10 backdrop-blur-xl border border-white/20 flex items-center justify-center hover:bg-rose-500/80 hover:scale-110 active:scale-90 transition-all shadow-2xl">
+                                                        <Heart className="w-6 h-6 text-white" />
+                                                    </div>
+                                                    <span className="text-[10px] font-black text-white uppercase tracking-widest opacity-80 shadow-sm">1.2K</span>
+                                                </button>
+                                                
+                                                <button className="group flex flex-col items-center gap-2">
+                                                    <div className="w-14 h-14 rounded-full bg-white/10 backdrop-blur-xl border border-white/20 flex items-center justify-center hover:bg-white/20 hover:scale-110 active:scale-90 transition-all shadow-2xl">
+                                                        <MessageSquare className="w-6 h-6 text-white" />
+                                                    </div>
+                                                    <span className="text-[10px] font-black text-white uppercase tracking-widest opacity-80 shadow-sm">230</span>
+                                                </button>
+
+                                                <button className="group flex flex-col items-center gap-2">
+                                                    <div className="w-14 h-14 rounded-full bg-white/10 backdrop-blur-xl border border-white/20 flex items-center justify-center hover:bg-white/20 hover:scale-110 active:scale-90 transition-all shadow-2xl">
+                                                        <Share className="w-6 h-6 text-white" />
+                                                    </div>
+                                                    <span className="text-[10px] font-black text-white uppercase tracking-widest opacity-80 shadow-sm">PAYLAŞ</span>
+                                                </button>
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                ))}
+                            </AnimatePresence>
+                        )}
+                    </div>
+                </section>
             </div>
-            
-            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-3 text-slate-300 font-bold text-[9px] uppercase tracking-[0.6em]">
-                <Globe className="w-3 h-3" /> ULUSLARARASI AKIŞ // V5.2
-            </div>
-        </div>
+        </main>
     )
 }

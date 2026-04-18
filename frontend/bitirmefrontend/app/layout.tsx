@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Libre_Baskerville, Inter } from 'next/font/google'
 import Navbar from '../components/Navbar'
+import { AuthProvider } from '../contexts/AuthContext'
 import './globals.css'
 
 const serif = Libre_Baskerville({
@@ -33,8 +34,10 @@ export default function RootLayout({
                 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
             </head>
             <body className="antialiased">
-                <Navbar />
-                {children}
+                <AuthProvider>
+                    <Navbar />
+                    {children}
+                </AuthProvider>
             </body>
         </html>
     )

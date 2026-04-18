@@ -142,9 +142,19 @@ async def process_verification(request_text: str, supabase_client):
     rpc_result, live_news_items = await asyncio.gather(db_task, live_task)
     
     raw_db_news = getattr(rpc_result, "data", []) if hasattr(rpc_result, "data") else (rpc_result.data if rpc_result and hasattr(rpc_result, "data") else [])
+    
+    # Get all unique source IDs from DB news to fetch names in batch
+    db_source_ids = list(set(item.get("source_id") for item in raw_db_news if item.get("source_id")))
+    source_map = {}
+    if db_source_ids:
+        sources_res = supabase_client.table("sources").select("id, name").in_("id", db_source_ids).execute()
+        if sources_res.data:
+            source_map = {s["id"]: s["name"] for s in sources_res.data}
+
     for item in raw_db_news:
         distance = item.get('distance', 1.0)
         item["semantic_similarity_score"] = 1 - distance
+        item["source_name"] = source_map.get(item.get("source_id"), "Bilinmeyen Kaynak")
         similar_news_items.append(item)
     
     if live_news_items:
@@ -156,6 +166,7 @@ async def process_verification(request_text: str, supabase_client):
             sim = util.cos_sim(query_emb_tensor, live_embeddings[i]).item()
             if sim >= 0.42:
                 item["semantic_similarity_score"] = float(sim)
+                item["source_name"] = item.get("source", "Global Kaynak")
                 similar_news_items.append(item)
 
     # Katman 4: Filtreleme ve Yeniden Sıralama
@@ -189,7 +200,7 @@ async def process_verification(request_text: str, supabase_client):
     
     for item in similar_news_items:
         # 1. Kaynak Otoritesi (SRI)
-        cred_weight = get_source_credibility(item.get("source_id", "unknown"))
+        cred_weight = get_source_credibility(item.get("source_name", "unknown"))
         # 2. Zamansal Uyumluluk (Temporal Context Matching)
         temp_relevance = calculate_temporal_relevance(item.get("published_at"), request_text)
         
@@ -201,14 +212,19 @@ async def process_verification(request_text: str, supabase_client):
         total_weights += item_weight
         
         # LLM'e göndermek için veriyi zenginleştir
+        item["authority_score"] = cred_weight
         weighted_news_summary.append({
             **item,
-            "authority_tier": "Yüksek" if cred_weight > 1.0 else "Normal" if cred_weight >= 0.9 else "Düşük",
+            "authority_tier": "KRİTİK" if cred_weight > 1.1 else "ANA AKIM" if cred_weight >= 1.0 else "YEREL / DİJİTAL",
             "temporal_relevance": temp_relevance
         })
 
+    # EN GÜVENİLİRDEN EN DÜŞÜĞE SIRALAMA (Otorite Skoru ve Benzerlik Kombinasyonu)
+    weighted_news_summary.sort(key=lambda x: (x.get("authority_score", 0), x.get("semantic_similarity_score", 0)), reverse=True)
+    similar_news_items = weighted_news_summary # Ön yüze bu sıralı listeyi gönder
+
     avg_weighted_similarity = total_weighted_sim / total_weights if total_weights > 0 else 0.0
-    source_diversity_score = 1.0 if len(set(i.get("source_id") for i in similar_news_items)) >= 3 else 0.7 if similar_news_items else 0.0
+    source_diversity_score = 1.0 if len(set(i.get("source_name") for i in similar_news_items)) >= 3 else 0.7 if similar_news_items else 0.0
 
     # Katman 6: Yapay Zeka ile Alt İddia Doğrulama
     print("Layer 6: AI-Based Claim Verification...")
