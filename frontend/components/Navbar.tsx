@@ -7,14 +7,17 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Shield, User, LogOut, Menu, X, ChevronDown, BookOpen, Activity, LayoutDashboard } from 'lucide-react'
 
 import { usePathname } from 'next/navigation'
+import { useAuth } from '../contexts/AuthContext'
 
 export default function Navbar() {
     const pathname = usePathname()
-    const [user, setUser] = useState<any>(null)
+    const { user, profile, signOut } = useAuth()
     const [isScrolled, setIsScrolled] = useState(false)
     const [isDropdownOpen, setIsDropdownOpen] = useState(false)
     const [isLoginModalOpen, setIsLoginModalOpen] = useState(false)
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+    const [isVisible, setIsVisible] = useState(true)
+    const [lastScrollY, setLastScrollY] = useState(0)
     
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
@@ -35,19 +38,26 @@ export default function Navbar() {
     const isDark = isVerifyPage && !isScrolled && false // Set to false because everything is light now
 
     useEffect(() => {
-        supabase.auth.getSession().then(({ data: { session } }) => {
-            setUser(session?.user || null)
-        })
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-            setUser(session?.user || null)
-        })
-        const handleScroll = () => setIsScrolled(window.scrollY > 20)
+        const handleScroll = () => {
+            const currentScrollY = window.scrollY
+            
+            // Show if scrolling up OR at the very top
+            if (currentScrollY < lastScrollY || currentScrollY < 10) {
+                setIsVisible(true)
+            } else if (currentScrollY > lastScrollY && currentScrollY > 100) {
+                // Hide if scrolling down and passed 100px
+                setIsVisible(false)
+            }
+            
+            setLastScrollY(currentScrollY)
+            setIsScrolled(currentScrollY > 20)
+        }
+
         window.addEventListener('scroll', handleScroll)
         return () => {
-            subscription.unsubscribe()
             window.removeEventListener('scroll', handleScroll)
         }
-    }, [])
+    }, [lastScrollY])
 
     const handleAuth = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -76,7 +86,10 @@ export default function Navbar() {
 
     return (
         <>
-            <nav className={`fixed top-0 left-0 right-0 z-50 flex justify-center transition-all duration-500 py-6 ${isScrolled ? 'px-4' : 'px-0'}`}>
+            <nav 
+                style={{ transform: isVisible ? 'translateY(0)' : 'translateY(-100%)', transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)' }}
+                className={`fixed top-0 left-0 right-0 z-50 flex justify-center py-6 ${isScrolled ? 'px-4' : 'px-0'}`}
+            >
                 <motion.div 
                     initial={{ y: -20, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
@@ -117,11 +130,15 @@ export default function Navbar() {
                                     onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                                     className={`flex items-center gap-4 p-1.5 transition-all border-l pl-8 ${isDark ? 'border-white/10' : 'border-slate-100'}`}
                                 >
-                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold uppercase italic transition-colors ${isDark ? 'bg-white text-[#0A192F]' : 'bg-[#0A192F] text-white'}`}>
-                                        {user.email?.substring(0, 1).toUpperCase()}
+                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold uppercase italic transition-all overflow-hidden border-2 border-white shadow-sm ${isDark ? 'bg-white text-[#0A192F]' : 'bg-[#0A192F] text-white'}`}>
+                                        {profile?.avatar_url ? (
+                                            <img src={profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+                                        ) : (
+                                            (profile?.full_name || user.email)?.substring(0, 1).toUpperCase()
+                                        )}
                                     </div>
-                                    <span className={`text-[11px] font-bold hidden sm:inline uppercase tracking-[0.2em] ${isDark ? 'text-white' : 'text-[#0A192F]'}`}>
-                                        {user.email?.split('@')[0]}
+                                    <span className={`text-[11px] font-black hidden sm:inline uppercase tracking-[0.2em] ${isDark ? 'text-white' : 'text-[#0A192F]'}`}>
+                                        {profile?.full_name || user.email?.split('@')[0]}
                                     </span>
                                     <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isDropdownOpen ? 'rotate-180' : ''} ${isDark ? 'text-white/40' : 'text-slate-400'}`} />
                                 </button>
@@ -132,32 +149,34 @@ export default function Navbar() {
                                             initial={{ opacity: 0, y: 10 }}
                                             animate={{ opacity: 1, y: 0 }}
                                             exit={{ opacity: 0, y: 10 }}
-                                            className="absolute right-0 mt-6 w-64 bg-white border border-slate-100 p-2 shadow-2xl rounded-sm"
+                                            className="absolute right-0 mt-6 w-64 bg-white border border-slate-100 p-2 shadow-2xl rounded-2xl overflow-hidden"
                                         >
-                                            <div className="px-5 py-4 border-b border-slate-50 mb-1">
-                                                <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mb-1">Akredite Birim</p>
-                                                <p className="text-xs text-[#0A192F] truncate font-bold">{user.email}</p>
+                                            <div className="px-6 py-5 border-b border-slate-50 mb-1 bg-slate-50/50">
+                                                <p className="text-[9px] text-[#B59954] font-black uppercase tracking-[0.3em] mb-2">Akredite Analist</p>
+                                                <p className="text-[11px] text-[#0A192F] truncate font-black uppercase">
+                                                    {profile?.full_name || user.email?.split('@')[0]}
+                                                </p>
                                             </div>
                                             
                                             <Link 
                                                 href="/dashboard"
                                                 onClick={() => setIsDropdownOpen(false)}
-                                                className="w-full flex items-center gap-3 px-5 py-4 text-[#0A192F] hover:bg-slate-50 transition-colors text-[10px] font-bold uppercase tracking-widest border-b border-slate-50"
+                                                className="w-full flex items-center gap-3 px-6 py-4 text-[#0A192F] hover:bg-slate-50 transition-colors text-[10px] font-black uppercase tracking-widest border-b border-slate-50 group"
                                             >
-                                                <LayoutDashboard className="w-4 h-4 text-[#D97706]" /> Kontrol Paneli
+                                                <LayoutDashboard className="w-4 h-4 text-[#B59954] group-hover:scale-110 transition-transform" /> Kontrol Paneli
                                             </Link>
 
                                             <Link 
                                                 href="/profile"
                                                 onClick={() => setIsDropdownOpen(false)}
-                                                className="w-full flex items-center gap-3 px-5 py-4 text-[#0A192F] hover:bg-slate-50 transition-colors text-[10px] font-bold uppercase tracking-widest border-b border-slate-50"
+                                                className="w-full flex items-center gap-3 px-6 py-4 text-[#0A192F] hover:bg-slate-50 transition-colors text-[10px] font-black uppercase tracking-widest border-b border-slate-50 group"
                                             >
-                                                <User className="w-4 h-4 text-[#D97706]" /> Profil Ayarları
+                                                <User className="w-4 h-4 text-[#B59954] group-hover:scale-110 transition-transform" /> Profil Ayarları
                                             </Link>
 
                                             <button 
-                                                onClick={() => supabase.auth.signOut()}
-                                                className="w-full flex items-center gap-3 px-5 py-4 text-red-600 hover:bg-red-50 transition-colors text-[10px] font-bold uppercase tracking-widest"
+                                                onClick={() => signOut()}
+                                                className="w-full flex items-center gap-3 px-6 py-4 text-red-600 hover:bg-red-50 transition-colors text-[10px] font-black uppercase tracking-widest"
                                             >
                                                 <LogOut className="w-4 h-4" /> Güvenli Çıkış
                                             </button>

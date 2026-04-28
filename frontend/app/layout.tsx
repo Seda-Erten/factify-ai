@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Libre_Baskerville, Inter } from 'next/font/google'
 import Navbar from '../components/Navbar'
+import Footer from '../components/Footer'
 import { AuthProvider } from '../contexts/AuthContext'
 import './globals.css'
 
@@ -37,6 +38,7 @@ export default function RootLayout({
                 <AuthProvider>
                     <Navbar />
                     {children}
+                    <Footer />
                 </AuthProvider>
             </body>
         </html>

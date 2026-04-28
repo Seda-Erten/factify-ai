@@ -15,50 +15,65 @@ headers = {"Authorization": f"Bearer {HF_API_KEY}"}
 async def get_nli_score(claim: str, context: str) -> dict:
     """
     Hugging Face Inference API üzerinden NLI skorlarını alır.
-    Eğer hata verirse LLM'e fallback yapar.
     """
     if HF_API_KEY and HF_API_KEY != "hf_...":
         try:
-            # "XLM-Roberta" genelde [SEP] yerine tek string </s></s> beklentisi yapabilir
-            # Text-classification endpointine uygun string birleştirme:
-            response = requests.post(API_URL, headers=headers, json={
-                "inputs": f"{claim} </s></s> {context[:1000]}"
-            }, timeout=10)
+            # Model bazen zero-shot bekleyebilir, bazen text-classification. 
+            # En güvenli format:
+            payload = {
+                "inputs": claim,
+                "parameters": {"candidate_labels": ["entailment", "contradiction", "neutral"]}
+            }
+            
+            import asyncio
+            response = await asyncio.to_thread(
+                lambda: requests.post(API_URL, headers=headers, json=payload, timeout=10)
+            )
             
             if response.status_code == 200:
                 results = response.json()
-                if isinstance(results, list) and len(results) > 0 and isinstance(results[0], list):
-                    scores = {item["label"]: item["score"] for item in results[0]}
-                    return {"entailment": scores.get("entailment", 0), "contradiction": scores.get("contradiction", 0), "neutral": scores.get("neutral", 0)}
+                # Zero-shot dönerse: {"labels": ["entailment", ...], "scores": [0.9, ...]}
+                if isinstance(results, dict) and "labels" in results:
+                    scores = dict(zip(results["labels"], results["scores"]))
+                    return {
+                        "entailment": scores.get("entailment", 0.0),
+                        "contradiction": scores.get("contradiction", 0.0),
+                        "neutral": scores.get("neutral", 0.0)
+                    }
+                # Text-classification dönerse: [{"label": "entailment", "score": 0.9}, ...]
                 elif isinstance(results, list) and len(results) > 0:
-                    scores = {item["label"]: item["score"] for item in results}
-                    return {"entailment": scores.get("entailment", 0), "contradiction": scores.get("contradiction", 0), "neutral": scores.get("neutral", 0)}
+                    data = results[0] if isinstance(results[0], list) else results
+                    scores = {item["label"].lower(): item["score"] for item in data}
+                    return {
+                        "entailment": scores.get("entailment", 0.0),
+                        "contradiction": scores.get("contradiction", 0.0),
+                        "neutral": scores.get("neutral", 0.0)
+                    }
             else:
                 print(f"HF API NLI başarısız: {response.text}, LLM Fallback devreye giriyor.")
         except Exception as e:
             print(f"NLI Istek Hatası: {e}, LLM Fallback devreye giriyor.")
 
-    # FALLBACK to LLM if HF API fails or token is missing
+    # FALLBACK: HF API başarısızsa veya key yoksa LLM devreye girer
     return await _fallback_nli_deepseek(claim, context)
 
 async def _fallback_nli_deepseek(claim: str, context: str) -> dict:
     """
-    Hugging Face patlarsa DeepSeek'i NLI modeli gibi kullanıp skoru JSON olarak alır.
+    Hugging Face çalışmazsa DeepSeek'i NLI modeli gibi kullanıp skoru JSON olarak alır.
     """
+    # Geriye dönük uyumluluk için LLM_MODEL_NAME aliasını kullanıyoruz
     from app.services.llm_service import llm_client, LLM_MODEL_NAME
+    
     prompt = f"""Sen bir NLI (Natural Language Inference) modelisin. İki metni kıyasla.
-
 Metin 1 (Haber Gerçeği): "{context[:800]}"
 Metin 2 (Kullanıcı İddiası): "{claim}"
 
 GÖREV: Metin 2, Metin 1 ile çelişiyor mu (contradiction), destekliyor mu (entailment), yoksa alakasız mı (neutral)?
-ÖZEL KURAL: Eğer tarihlerde veya yön bildiren eylemlerde (örn: 'ileri alındı' vs 'öne çekildi/geri alındı') terslik varsa KESİNLİKLE çelişki (contradiction = 0.99) ver.
-
-SADECE ŞU JSON FORMATINDA YANIT VER (örnekteki rakamları GERÇEK duruma göre GÜNCELLE, kopyalama!):
+SADECE ŞU JSON FORMATINDA YANIT VER:
 {{
   "entailment": 0.0,
-  "contradiction": 0.99,
-  "neutral": 0.0
+  "contradiction": 0.0,
+  "neutral": 1.0
 }}
 """
     try:
@@ -66,17 +81,15 @@ SADECE ŞU JSON FORMATINDA YANIT VER (örnekteki rakamları GERÇEK duruma göre
             model=LLM_MODEL_NAME,
             messages=[{"role": "user", "content": prompt}],
             temperature=0.0,
-            response_format={ "type": "json_object" } if "deepseek" in LLM_MODEL_NAME.lower() or "gpt" in LLM_MODEL_NAME.lower() else None
+            response_format={ "type": "json_object" }
         )
         content = completion.choices[0].message.content.strip()
         if "```json" in content: content = content.split("```json")[-1].split("```")[0].strip()
-        elif "```" in content: content = content.split("```")[-1].split("```")[0].strip()
-        
         result = json.loads(content)
         return {
             "entailment": float(result.get("entailment", 0.0)),
             "contradiction": float(result.get("contradiction", 0.0)),
-            "neutral": float(result.get("neutral", 1.0))
+            "neutral": float(result.get("neutral", 0.0))
         }
     except Exception as e:
         print(f"LLM Fallback Error: {e}")

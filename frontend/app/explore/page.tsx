@@ -7,10 +7,10 @@ import {
     CheckCircle2, XCircle, AlertTriangle, Search, 
     Filter, Activity, Cpu, ArrowRight, TrendingUp, Sparkles,
     Compass, PlayCircle, Share2, MessageSquare, Heart, Database, Share,
-    Layers, Layout, Globe
+    Layers, Layout, Globe, ShieldCheck
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
-import { getExploreNews, getCategoryPlaceholder } from '../../utils/supabase-helpers'
+import { getExploreNews, getCategoryPlaceholder, trackInteraction } from '../../utils/supabase-helpers'
 
 export default function ExploreFeedPage() {
     const { user } = useAuth()
@@ -20,6 +20,9 @@ export default function ExploreFeedPage() {
     const [mounted, setMounted] = useState(false)
     const [loading, setLoading] = useState(true)
 
+    // Interaction states { newsId: { like: boolean, trust: boolean, suspect: boolean } }
+    const [interactions, setInteractions] = useState<Record<string, {like: boolean, trust: boolean, suspect: boolean}>>({})
+
     useEffect(() => {
         setMounted(true)
         fetchNews()
@@ -28,16 +31,41 @@ export default function ExploreFeedPage() {
     const fetchNews = async () => {
         setLoading(true)
         const dbCategory = activeTab === 'Sana Özel' ? 'HEPSİ' : activeTab
-        const { data } = await getExploreNews(dbCategory, searchTerm)
+        const { data } = await getExploreNews(dbCategory, searchTerm, user?.id)
         
         if (data) {
             let processedData = data
-            if (activeTab === 'Sana Özel') {
+            if (activeTab === 'Sana Özel' && !processedData[0]?.algorithmMatch) {
+                // If it's a generic "Sana Özel" without algorithm match, shuffle it.
                 processedData = data.sort(() => 0.5 - Math.random())
             }
             setNewsItems(processedData)
         }
         setLoading(false)
+    }
+
+    const handleInteract = (newsId: string, type: 'like' | 'trust' | 'suspect') => {
+        if (!user) return alert('Etkileşimde bulunmak için giriş yapmalısınız (Demo).')
+        
+        setInteractions(prev => {
+            const current = prev[newsId] || { like: false, trust: false, suspect: false }
+            
+            // If voting trust, remove suspect. If voting suspect, remove trust.
+            let nextState = { ...current, [type]: !current[type] }
+            if (type === 'trust' && nextState.trust) nextState.suspect = false
+            if (type === 'suspect' && nextState.suspect) nextState.trust = false
+
+            return { ...prev, [newsId]: nextState }
+        })
+
+        // Track interaction in database (fire and forget)
+        const actionMap = { 'like': 'like', 'trust': 'vote_trust', 'suspect': 'vote_suspicious' }
+        trackInteraction(user.id, parseInt(newsId), actionMap[type])
+    }
+
+    const copyLink = () => {
+        navigator.clipboard.writeText(window.location.href);
+        alert("Bağlantı kopyalandı!");
     }
 
     const categories = ['POLİTİKA', 'EKONOMİ', 'TEKNOLOJİ', 'SAĞLIK', 'BİLİM', 'GÜNDEM']
@@ -105,7 +133,7 @@ export default function ExploreFeedPage() {
                                 <Layout className="w-5 h-5 text-[#B59954] mb-3" />
                                 <h4 className="font-black text-[#2D2D44] text-[11px] uppercase tracking-widest mb-1">Akıllı Akış</h4>
                                 <p className="text-[10px] text-slate-500 font-bold leading-relaxed">
-                                    Size en uygun haberler yapay zeka tarafından gerçek zamanlı olarak derlenmiştir.
+                                    Size en uygun haberler ve topluluk oyları yapay zeka tarafından gerçek zamanlı derlenmektedir.
                                 </p>
                             </div>
                         </div>
@@ -145,7 +173,15 @@ export default function ExploreFeedPage() {
                             </div>
                         ) : (
                             <AnimatePresence>
-                                {newsItems.map((item) => (
+                                {newsItems.map((item) => {
+                                    const nId = item.id.toString()
+                                    const inter = interactions[nId] || { like: false, trust: false, suspect: false }
+                                    
+                                    // Mock community stats logic based on AI verdict
+                                    const baseTrust = item.verdict === 'DOĞRULANDI' ? 82 : (item.verdict === 'YANILTICI' ? 14 : 45)
+                                    const dynamicTrust = inter.trust ? baseTrust + 1 : (inter.suspect ? baseTrust - 1 : baseTrust)
+
+                                    return (
                                     <div key={item.id} className="w-full h-[calc(100vh-140px)] snap-start snap-always flex items-center justify-center p-2 lg:p-0 mb-8 relative">
                                         
                                         {/* CARD */}
@@ -162,25 +198,46 @@ export default function ExploreFeedPage() {
                                             </div>
 
                                             {/* Top Info */}
-                                            <div className="absolute top-8 left-8 right-8 flex justify-between items-start z-20">
-                                                <div className="flex items-center gap-3 bg-white/10 backdrop-blur-xl px-4 py-2 rounded-2xl border border-white/20 shadow-2xl">
-                                                    <div className="w-6 h-6 rounded-full bg-white flex items-center justify-center shadow-sm">
-                                                        <Globe className="w-3.5 h-3.5 text-[#B59954]" />
+                                            <div className="absolute top-8 left-8 right-8 flex flex-col gap-3 z-20">
+                                                <div className="flex justify-between items-start">
+                                                    <div className="flex items-center gap-3 bg-white/10 backdrop-blur-xl px-4 py-2 rounded-2xl border border-white/20 shadow-2xl">
+                                                        <div className="w-6 h-6 rounded-full bg-white flex items-center justify-center shadow-sm">
+                                                            <Globe className="w-3.5 h-3.5 text-[#B59954]" />
+                                                        </div>
+                                                        <span className="text-[10px] text-white font-black uppercase tracking-widest">{item.sources?.name || 'FactCheck News'}</span>
                                                     </div>
-                                                    <span className="text-[10px] text-white font-black uppercase tracking-widest">{item.sources?.name || 'FactCheck News'}</span>
+
+                                                    <div className="flex flex-col gap-2 items-end">
+                                                        {/* AI Verdict */}
+                                                        <div className="flex items-center gap-2 bg-white/95 backdrop-blur-3xl px-4 py-2 rounded-2xl shadow-xl border border-white">
+                                                            {item.verdict === 'DOĞRULANDI' ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : 
+                                                            item.verdict === 'YANILTICI' ? <XCircle className="w-4 h-4 text-rose-500" /> : 
+                                                            <AlertTriangle className="w-4 h-4 text-[#B59954]" />}
+                                                            <span className={`text-[10px] font-black uppercase tracking-widest ${
+                                                                item.verdict === 'DOĞRULANDI' ? 'text-emerald-600' : 
+                                                                item.verdict === 'YANILTICI' ? 'text-rose-600' : 'text-[#B59954]'
+                                                            }`}>
+                                                                {item.verdict || 'İNCELENİYOR'}
+                                                            </span>
+                                                        </div>
+                                                        
+                                                        {/* Community Consensus Badge */}
+                                                        <div className="flex items-center gap-2 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10">
+                                                            <ShieldCheck className={`w-3.5 h-3.5 ${dynamicTrust > 50 ? 'text-emerald-400' : 'text-rose-400'}`}/>
+                                                            <span className="text-[9px] font-bold text-white uppercase tracking-wider">Topluluk: %{dynamicTrust} Güven</span>
+                                                        </div>
+                                                    </div>
                                                 </div>
 
-                                                <div className="flex items-center gap-3 bg-white/95 backdrop-blur-3xl px-5 py-2.5 rounded-2xl shadow-xl border border-white">
-                                                    {item.verdict === 'DOĞRULANDI' ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : 
-                                                     item.verdict === 'YANILTICI' ? <XCircle className="w-4 h-4 text-rose-500" /> : 
-                                                     <AlertTriangle className="w-4 h-4 text-[#B59954]" />}
-                                                    <span className={`text-[10px] font-black uppercase tracking-widest ${
-                                                        item.verdict === 'DOĞRULANDI' ? 'text-emerald-600' : 
-                                                        item.verdict === 'YANILTICI' ? 'text-rose-600' : 'text-[#B59954]'
-                                                    }`}>
-                                                        {item.verdict || 'İNCELENİYOR'}
-                                                    </span>
-                                                </div>
+                                                {/* Algorithm Match Badge (Personalization Engine) */}
+                                                {item.algorithmMatch && (
+                                                    <motion.div initial={{opacity:0, y:-10}} animate={{opacity:1, y:0}} className="self-start flex items-center gap-2 bg-[#B59954] px-3 py-1.5 rounded-xl shadow-lg border border-[#D4B773]">
+                                                        <Sparkles className="w-3.5 h-3.5 text-white animate-pulse" />
+                                                        <span className="text-[9px] font-black text-white uppercase tracking-wider">
+                                                            Algoritma: %{item.algorithmMatch.score} Eşleşme
+                                                        </span>
+                                                    </motion.div>
+                                                )}
                                             </div>
 
                                             {/* Bottom Content */}
@@ -205,33 +262,45 @@ export default function ExploreFeedPage() {
                                                 </Link>
                                             </div>
 
-                                            {/* Floating Menu */}
-                                            <div className="absolute bottom-12 right-6 z-30 flex flex-col gap-6 items-center">
-                                                <button className="group flex flex-col items-center gap-2">
-                                                    <div className="w-14 h-14 rounded-full bg-white/10 backdrop-blur-xl border border-white/20 flex items-center justify-center hover:bg-rose-500/80 hover:scale-110 active:scale-90 transition-all shadow-2xl">
-                                                        <Heart className="w-6 h-6 text-white" />
+                                            {/* Floating Menu - Interactive Consensus Network */}
+                                            <div className="absolute bottom-12 right-6 z-30 flex flex-col gap-5 items-center">
+                                                
+                                                {/* Like Button */}
+                                                <button onClick={() => handleInteract(nId, 'like')} className="group flex flex-col items-center gap-1">
+                                                    <div className={`w-14 h-14 rounded-full backdrop-blur-xl border flex items-center justify-center hover:scale-110 active:scale-90 transition-all shadow-2xl ${inter.like ? 'bg-rose-500 border-rose-400' : 'bg-white/10 border-white/20 hover:bg-rose-500/80'}`}>
+                                                        <Heart className={`w-6 h-6 ${inter.like ? 'text-white fill-white' : 'text-white'}`} />
                                                     </div>
-                                                    <span className="text-[10px] font-black text-white uppercase tracking-widest opacity-80 shadow-sm">1.2K</span>
+                                                    <span className="text-[9px] font-black text-white uppercase tracking-widest opacity-80 shadow-sm mt-1">{inter.like ? '1.2K' : 'Beğen'}</span>
                                                 </button>
                                                 
-                                                <button className="group flex flex-col items-center gap-2">
-                                                    <div className="w-14 h-14 rounded-full bg-white/10 backdrop-blur-xl border border-white/20 flex items-center justify-center hover:bg-white/20 hover:scale-110 active:scale-90 transition-all shadow-2xl">
-                                                        <MessageSquare className="w-6 h-6 text-white" />
+                                                {/* Trust Vote */}
+                                                <button onClick={() => handleInteract(nId, 'trust')} className="group flex flex-col items-center gap-1">
+                                                    <div className={`w-14 h-14 rounded-full backdrop-blur-xl border flex items-center justify-center hover:scale-110 active:scale-90 transition-all shadow-2xl ${inter.trust ? 'bg-emerald-500 border-emerald-400' : 'bg-white/10 border-white/20 hover:bg-emerald-500/80'}`}>
+                                                        <ShieldCheck className={`w-6 h-6 text-white`} />
                                                     </div>
-                                                    <span className="text-[10px] font-black text-white uppercase tracking-widest opacity-80 shadow-sm">230</span>
+                                                    <span className="text-[9px] font-black text-white uppercase tracking-widest opacity-80 shadow-sm mt-1">Güven</span>
                                                 </button>
 
-                                                <button className="group flex flex-col items-center gap-2">
-                                                    <div className="w-14 h-14 rounded-full bg-white/10 backdrop-blur-xl border border-white/20 flex items-center justify-center hover:bg-white/20 hover:scale-110 active:scale-90 transition-all shadow-2xl">
-                                                        <Share className="w-6 h-6 text-white" />
+                                                {/* Suspect Vote */}
+                                                <button onClick={() => handleInteract(nId, 'suspect')} className="group flex flex-col items-center gap-1">
+                                                    <div className={`w-14 h-14 rounded-full backdrop-blur-xl border flex items-center justify-center hover:scale-110 active:scale-90 transition-all shadow-2xl ${inter.suspect ? 'bg-orange-500 border-orange-400' : 'bg-white/10 border-white/20 hover:bg-orange-500/80'}`}>
+                                                        <AlertTriangle className={`w-6 h-6 text-white`} />
                                                     </div>
-                                                    <span className="text-[10px] font-black text-white uppercase tracking-widest opacity-80 shadow-sm">PAYLAŞ</span>
+                                                    <span className="text-[9px] font-black text-white uppercase tracking-widest opacity-80 shadow-sm mt-1">Şüpheli</span>
+                                                </button>
+
+                                                {/* Share */}
+                                                <button onClick={copyLink} className="group flex flex-col items-center gap-1">
+                                                    <div className="w-12 h-12 rounded-full bg-white/10 backdrop-blur-xl border border-white/20 flex items-center justify-center hover:bg-white/20 hover:scale-110 active:scale-90 transition-all shadow-2xl mt-2">
+                                                        <Share className="w-5 h-5 text-white" />
+                                                    </div>
                                                 </button>
                                             </div>
 
                                         </div>
                                     </div>
-                                ))}
+                                    )
+                                })}
                             </AnimatePresence>
                         )}
                     </div>
