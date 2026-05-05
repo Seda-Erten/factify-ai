@@ -33,12 +33,12 @@ export async function fetchNews(limit = 10, offset = 0) {
  * Kullanıcının girdiği metni veya iddiayı doğrulamak için backend'e gönderir.
  * Neden POST?: Gönderilen metin uzun olabilir, bu yüzden body içinde göndermek daha güvenlidir.
  */
-export async function verifyClaim(text: string) {
+export async function verifyClaim(text: string, userId?: string) {
     try {
         const response = await fetch(`${API_URL}/verify`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text }),
+            body: JSON.stringify({ text, user_id: userId }),
         });
 
         if (!response.ok) throw new Error('Doğrulama yapılamadı.');

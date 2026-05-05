@@ -26,21 +26,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [language, setLanguageState] = useState<Language>('tr')
     const [isAdmin, setIsAdmin] = useState(false)
 
-    const fetchProfile = async (userId: string) => {
+    const fetchProfile = async (userId: string, currentUser?: User) => {
         try {
-            const { data } = await supabase
+            const { data, error } = await supabase
                 .from('profiles')
                 .select('*')
                 .eq('id', userId)
                 .single()
-            if (data) setProfile(data)
+            
+            if (data) {
+                setProfile(data)
+            } else if (currentUser) {
+                // Profil yoksa oluştur (Auto-provisioning)
+                const { data: newProfile, error: insertError } = await supabase
+                    .from('profiles')
+                    .insert({
+                        id: userId,
+                        full_name: currentUser.user_metadata?.full_name || currentUser.email?.split('@')[0],
+                        avatar_url: currentUser.user_metadata?.avatar_url || '',
+                        bio: 'FactCheck AI Analisti'
+                    })
+                    .select()
+                    .single()
+                
+                if (newProfile) setProfile(newProfile)
+                if (insertError) console.error('Profile creation error:', insertError)
+            }
         } catch (err) {
-            console.error('Error fetching profile:', err)
+            console.error('Error fetching/creating profile:', err)
         }
     }
 
     const refreshProfile = async () => {
-        if (user) await fetchProfile(user.id)
+        if (user) await fetchProfile(user.id, user)
     }
 
     useEffect(() => {
@@ -54,14 +72,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         supabase.auth.getSession().then(({ data: { session } }) => {
             const currentUser = session?.user || null
             setUser(currentUser)
-            if (currentUser) fetchProfile(currentUser.id)
+            if (currentUser) fetchProfile(currentUser.id, currentUser)
             setLoading(false)
         })
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
             const currentUser = session?.user || null
             setUser(currentUser)
-            if (currentUser) fetchProfile(currentUser.id)
+            if (currentUser) fetchProfile(currentUser.id, currentUser)
             else setProfile(null)
             setLoading(false)
         })

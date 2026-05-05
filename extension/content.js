@@ -33,7 +33,7 @@ function addFactCheckButtons() {
 function createFactCheckButton(text) {
     const btn = document.createElement('button')
     btn.className = 'factcheck-btn'
-    btn.innerHTML = '🛡️ Doğrula'
+    btn.innerHTML = '<span style="opacity: 0.7;">[🛡️]</span> ANALİZ_ET'
     btn.title = 'FactCheck-AI ile bu iddiayı doğrula'
 
     btn.addEventListener('click', (e) => {

@@ -10,8 +10,8 @@ load_dotenv()
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.deepinfra.com/v1/openai")
 LLM_API_KEY = os.getenv("LLM_API_KEY") or os.getenv("DEEPINFRA_API_KEY") or "your_deepinfra_key_here"
 
-MODEL_FLASH = "deepseek-ai/DeepSeek-V4-Flash"
-MODEL_PRO = "deepseek-ai/DeepSeek-V4-Pro"
+MODEL_FLASH = "deepseek-ai/DeepSeek-V3"
+MODEL_PRO = "meta-llama/Llama-3.3-70B-Instruct"
 
 llm_client = AsyncOpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY, timeout=45.0)
 
@@ -25,8 +25,12 @@ def clean_json_response(content: str) -> str:
 
 async def get_intent_and_search_query(text: str, current_date: str = "") -> dict:
     try:
-        prompt = f"""Bugün: {current_date}. Kullanıcı: "{text}"
-Yanıt JSON: {{"intent": "chat/verify", "search_query": "sorgu"}}"""
+        prompt = f"""Bugün: {current_date}. Kullanıcı bir iddia girdi: "{text}"
+Görev: Bu iddiayı doğrulamak için Google'da aratılacak EN ETKİLİ ve KISA arama sorgusunu oluştur.
+KURALLAR:
+1. KONTEKSTİ KORU: "tanıtıldı", "test edildi", "açıklandı", "istifa etti" gibi eylem bildiren ana fiilleri mutlaka sorguda tut. Sadece isimleri (Örn: Türkiye füze) bırakma, eylemi de ekle (Örn: Türkiye yeni füze tanıtıldı).
+2. Uzun sayıları kelimeye çevir.
+3. Yanıt sadece şu JSON formatında olsun: {{"intent": "verify", "search_query": "..."}}"""
         completion = await llm_client.chat.completions.create(
             model=MODEL_FLASH, messages=[{"role": "user", "content": prompt}],
             temperature=0.0, max_tokens=100, response_format={"type": "json_object"}
@@ -41,22 +45,32 @@ async def generate_final_report_with_llm(
     HIZ VE KALİTE GÜNCELLEMESİ: Analiz ve XAI özetini tek seferde üretir.
     """
     try:
-        sources = [{"baslik": n.get('title', ''), "ozet": n.get('content', '')[:300]} for n in sources_summary[:4]]
+        sources = [{
+            "baslik": n.get('title', ''), 
+            "ozet": n.get('content', '')[:300],
+            "tarih": n.get('published_at', 'Tarih Belirtilmemiş')
+        } for n in sources_summary[:5]]
         
         prompt = f"""Sistem: FactCheck-AI Üst Düzey Analiz Terminali. 
-Dil: TÜRKÇE. Tarih: {current_date} | Sorgu: "{user_query}"
+Dil: TÜRKÇE. Bugünün Tarihi: {current_date} | Sorgu: "{user_query}"
 Veriler: {json.dumps(sources, ensure_ascii=False)}
 
-Görev: Aşağıdaki JSON formatında profesyonel bir rapor hazırla. 
-ÖNEMLİ: Cümle tekrarı yapma. Her cümle yeni bir veri/kanıt içermelidir.
+Görev: Yukarıdaki kaynakları sentezleyerek bir rapor hazırla.
 
+HİYERARŞİK KURALLAR (LATEST-FIRST):
+1. ANA ODAK: Raporun girişini, sonucunu (Verdict) ve ana özetini EN GÜNCEL habere göre yap. Kullanıcı her zaman "şimdi ne olduğunu" merak eder.
+2. TARİHSEL ARKA PLAN: Daha eski tarihli benzer haberleri sadece "Geçmiş Bilgisi" veya "Benzer Vakalar" olarak belirt. Eski haberlerin, yeni haberin önüne geçmesine veya sonucu değiştirmesine izin verme.
+3. KARŞILAŞTIRMA: Eğer güncel haber ile eski haber arasında fark varsa, bunu "Geçmişte X olmuştu ancak bugün Y gerçekleşti" şeklinde net bir şekilde raporla.
+4. SUMMARY: İlk cümle her zaman EN YENİ bilgiyi içermeli.
+
+Yanıt Formatı (Sadece JSON):
 {{
-    "analysis": "Haber kaynaklarının teknik karşılaştırması, varsa çelişen tarihler/isimler ve tutarlılık analizi. (Teknik ve detaylı)",
-    "verdict": "{precomputed_verdict if precomputed_verdict else 'DOĞRULANDI/YALANLANDI/KARMAŞIK'}",
-    "category": "Kategori",
-    "truth_score": 0.0,
-    "summary": "Analizden çıkan nihai sonucun kullanıcı dostu özeti. (Akıcı ve öz, analysis kısmındaki cümleleri TEKRARLAMA).",
-    "findings": ["Kilit Bulgu 1", "Kilit Bulgu 2", "Kilit Bulgu 3"]
+    "analysis": "Güncel olayın detayları ve geçmiş olaylarla farkları.",
+    "verdict": "DOĞRULANDI, YALANLANDI veya ŞÜPHELİ",
+    "category": "Kategori İsmi",
+    "truth_score": 0.95,
+    "summary": "EN GÜNCEL habere odaklanan, geçmişi sadece referans alan profesyonel özet.",
+    "findings": ["GÜNCEL DURUM: [En yeni haber detayı]", "GEÇMİŞ BİLGİSİ: [Eski vaka referansı]", "ANALİZ: [Zaman farkı açıklaması]"]
 }}"""
 
         completion = await llm_client.chat.completions.create(

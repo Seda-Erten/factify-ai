@@ -4,307 +4,288 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
-    CheckCircle2, XCircle, AlertTriangle, Search, 
-    Filter, Activity, Cpu, ArrowRight, TrendingUp, Sparkles,
-    Compass, PlayCircle, Share2, MessageSquare, Heart, Database, Share,
-    Layers, Layout, Globe, ShieldCheck
+    ShieldCheck, Heart, Share2, Play, Zap, Compass, TrendingUp, Layers,
+    Search, Activity, Radio, LayoutDashboard, Settings, User, AlertTriangle,
+    Globe, Trophy, Palette, BookOpen, Fingerprint, Eye, Cpu
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
-import { getExploreNews, getCategoryPlaceholder, trackInteraction } from '../../utils/supabase-helpers'
+import { getExploreNews, trackInteraction } from '../../utils/supabase-helpers'
 
 export default function ExploreFeedPage() {
     const { user } = useAuth()
     const [searchTerm, setSearchTerm] = useState('')
     const [activeTab, setActiveTab] = useState('Sana Özel')
     const [newsItems, setNewsItems] = useState<any[]>([])
-    const [mounted, setMounted] = useState(false)
     const [loading, setLoading] = useState(true)
-
-    // Interaction states { newsId: { like: boolean, trust: boolean, suspect: boolean } }
     const [interactions, setInteractions] = useState<Record<string, {like: boolean, trust: boolean, suspect: boolean}>>({})
 
     useEffect(() => {
-        setMounted(true)
-        fetchNews()
-    }, [activeTab, searchTerm])
+        if (user !== undefined) {
+            fetchNews()
+        }
+    }, [activeTab, searchTerm, user])
 
     const fetchNews = async () => {
-        setLoading(true)
-        const dbCategory = activeTab === 'Sana Özel' ? 'HEPSİ' : activeTab
-        const { data } = await getExploreNews(dbCategory, searchTerm, user?.id)
-        
-        if (data) {
-            let processedData = data
-            if (activeTab === 'Sana Özel' && !processedData[0]?.algorithmMatch) {
-                // If it's a generic "Sana Özel" without algorithm match, shuffle it.
-                processedData = data.sort(() => 0.5 - Math.random())
+        try {
+            setLoading(true)
+            const { data, error } = await getExploreNews(activeTab, searchTerm, user?.id)
+            if (data) {
+                setNewsItems(data)
+                const initialInteractions: any = {}
+                data.forEach((item: any) => {
+                    initialInteractions[item.id.toString()] = item.user_interaction || { like: false, trust: false, suspect: false }
+                })
+                setInteractions(initialInteractions)
             }
-            setNewsItems(processedData)
+        } catch (err) {
+            console.error("Fetch News Error:", err)
+        } finally {
+            setLoading(false)
         }
-        setLoading(false)
     }
 
-    const handleInteract = (newsId: string, type: 'like' | 'trust' | 'suspect') => {
-        if (!user) return alert('Etkileşimde bulunmak için giriş yapmalısınız (Demo).')
+    const handleInteract = async (newsId: string, type: 'like' | 'trust' | 'suspect') => {
+        if (!user) return
+        const currentInt = interactions[newsId] || { like: false, trust: false, suspect: false }
+        const isTurningOn = !currentInt[type]
         
         setInteractions(prev => {
             const current = prev[newsId] || { like: false, trust: false, suspect: false }
-            
-            // If voting trust, remove suspect. If voting suspect, remove trust.
-            let nextState = { ...current, [type]: !current[type] }
-            if (type === 'trust' && nextState.trust) nextState.suspect = false
-            if (type === 'suspect' && nextState.suspect) nextState.trust = false
-
-            return { ...prev, [newsId]: nextState }
+            const next = { ...current, [type]: isTurningOn }
+            if (type === 'trust' && next.trust) next.suspect = false
+            if (type === 'suspect' && next.suspect) next.trust = false
+            return { ...prev, [newsId]: next }
         })
 
-        // Track interaction in database (fire and forget)
-        const actionMap = { 'like': 'like', 'trust': 'vote_trust', 'suspect': 'vote_suspicious' }
-        trackInteraction(user.id, parseInt(newsId), actionMap[type])
+        await trackInteraction(user.id, parseInt(newsId), type === 'like' ? 'like' : type === 'trust' ? 'vote_trust' : 'vote_suspicious')
     }
 
-    const copyLink = () => {
-        navigator.clipboard.writeText(window.location.href);
-        alert("Bağlantı kopyalandı!");
-    }
-
-    const categories = ['POLİTİKA', 'EKONOMİ', 'TEKNOLOJİ', 'SAĞLIK', 'BİLİM', 'GÜNDEM']
-
-    if (!mounted) return null
+    const categories = [
+        { id: 'GÜNDEM', icon: Zap, label: 'Gündem' },
+        { id: 'DÜNYA', icon: Globe, label: 'Dünya' },
+        { id: 'POLİTİKA', icon: Radio, label: 'Politika' },
+        { id: 'EKONOMİ', icon: TrendingUp, label: 'Ekonomi' },
+        { id: 'TEKNOLOJİ', icon: Cpu, label: 'Teknoloji' },
+        { id: 'BİLİM', icon: Layers, label: 'Bilim' },
+        { id: 'SAĞLIK', icon: Activity, label: 'Sağlık' },
+        { id: 'SPOR', icon: Trophy, label: 'Spor' },
+        { id: 'KÜLTÜR', icon: Palette, label: 'Kültür-Sanat' },
+        { id: 'EĞİTİM', icon: BookOpen, label: 'Eğitim' }
+    ]
 
     return (
-        <main className="h-screen w-full overflow-hidden bg-[#FDFCFB] selection:bg-[#D4B773]/50 selection:text-[#2C2C3E] relative flex flex-col pt-20">
-            {/* BRAND CHAMPAGNE GOLD BACKGROUND */}
-            <div className="fixed inset-0 z-0 bg-gradient-to-br from-[#FFFDF0]/80 via-[#FDF0CA]/80 to-[#E8CE90]/80 opacity-60 pointer-events-none" />
-            <div className="fixed inset-0 z-0" style={{ 
-                background: 'radial-gradient(circle at 10% 40%, rgba(245, 230, 200, 0.4), transparent 50%), radial-gradient(circle at 90% 70%, rgba(212, 183, 115, 0.4), transparent 50%)',
-                filter: 'blur(80px)'
-            }} />
-
-            <div className="flex-1 max-w-[1600px] mx-auto w-full px-2 sm:px-4 md:px-8 relative z-10 flex flex-col lg:flex-row gap-6 h-full overflow-hidden pb-4">
-                
-                {/* LEFT SIDEBAR - CLEAN & REFINED */}
-                <aside className="lg:w-[320px] xl:w-[360px] flex-shrink-0 h-full overflow-y-auto no-scrollbar py-6 hidden lg:block">
-                    <div className="bg-white/60 backdrop-blur-3xl border border-white p-8 rounded-[3rem] shadow-[0_30px_60px_rgb(0,0,0,0.03)] min-h-full flex flex-col">
-                        
-                        {/* Search */}
-                        <div className="bg-white border border-slate-100 p-2 rounded-full shadow-sm focus-within:ring-8 ring-[#B59954]/5 transition-all flex items-center mb-10">
-                            <div className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100 shadow-inner">
-                                <Search className="w-4 h-4 text-[#B59954]" />
+        <main className="h-screen w-full bg-[#020402] text-white selection:bg-[#10b981]/30 overflow-hidden flex flex-col pt-20">
+            {/* Background Effects */}
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-20%,_#0a1a14_0%,_transparent_50%)] pointer-events-none" />
+            
+            <div className="flex-1 flex overflow-hidden relative z-10">
+                {/* INTELLIGENCE SIDEBAR */}
+                <aside className="w-80 bg-[#050a06]/80 backdrop-blur-3xl border-r border-emerald-500/10 hidden lg:flex flex-col p-8 relative">
+                    <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[#10b981]/30 to-transparent" />
+                    
+                    <div className="space-y-2">
+                        <section>
+                            <div className="flex items-center gap-2 mb-1.5 opacity-40">
+                                <Cpu className="w-3 h-3 text-[#10b981]" />
+                                <h4 className="text-[10px] font-black uppercase tracking-[0.4em] font-mono">İSTİHBARAT</h4>
                             </div>
-                            <input 
-                                type="text"
-                                placeholder="Gündemde ara..."
-                                className="w-full py-2 px-4 bg-transparent outline-none text-sm font-bold text-[#2D2D44] placeholder:text-slate-300"
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                            />
-                        </div>
-
-                        <div className="flex-1">
-                            <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] mb-4 px-4">Akış Tipi</h3>
-                            <button 
-                                onClick={() => setActiveTab('Sana Özel')}
-                                className={`w-full flex items-center gap-4 px-6 py-4 rounded-2xl transition-all mb-8 shadow-sm ${activeTab === 'Sana Özel' ? 'bg-[#B59954] text-white shadow-[#B59954]/20 scale-[1.02]' : 'bg-white/40 text-[#2C2C3E] hover:bg-white border border-slate-100'}`}
-                            >
-                                <Sparkles className={`w-5 h-5 ${activeTab === 'Sana Özel' ? 'text-white' : 'text-[#B59954]'}`} />
-                                <span className="font-black text-[13px] tracking-widest uppercase">Size Özel</span>
-                            </button>
-
-                            <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] mb-4 px-4">Kategoriler</h3>
-                            <div className="space-y-1.5">
-                                {categories.map((cat) => (
+                            <nav className="space-y-0.5">
+                                {[
+                                    { id: 'Sana Özel', icon: LayoutDashboard, label: 'Kişisel Akış' },
+                                    { id: 'Trendler', icon: TrendingUp, label: 'Trend Analizi' }
+                                ].map(item => (
                                     <button 
-                                        key={cat}
-                                        onClick={() => setActiveTab(cat)}
-                                        className={`w-full flex items-center justify-between px-6 py-3.5 rounded-2xl transition-all font-bold text-[13px] ${activeTab === cat ? 'bg-white text-[#B59954] shadow-sm border border-slate-100 scale-[1.02]' : 'text-slate-500 hover:bg-white/60 hover:text-[#2C2C3E]'}`}
+                                        key={item.id}
+                                        onClick={() => setActiveTab(item.id)}
+                                        className={`w-full flex items-center gap-4 px-5 py-2 rounded-xl transition-all duration-300 relative group overflow-hidden ${activeTab === item.id ? 'text-[#10b981] bg-[#10b981]/5 border border-[#10b981]/20' : 'text-white/20 hover:text-white/50 hover:bg-white/5'}`}
                                     >
-                                        <div className="flex items-center gap-4">
-                                            <div className={`w-2 h-2 rounded-full ${activeTab === cat ? 'bg-[#B59954]' : 'bg-slate-200'}`} />
-                                            {cat}
-                                        </div>
+                                        <item.icon className={`w-4 h-4 ${activeTab === item.id ? 'animate-pulse' : ''}`} />
+                                        <span className="text-[13px] font-black uppercase tracking-widest font-mono">{item.label}</span>
                                     </button>
                                 ))}
-                            </div>
-                        </div>
+                            </nav>
+                        </section>
 
-                        <div className="mt-10 pt-8 border-t border-slate-200">
-                            <div className="bg-[#B59954]/5 p-6 rounded-3xl border border-[#B59954]/10">
-                                <Layout className="w-5 h-5 text-[#B59954] mb-3" />
-                                <h4 className="font-black text-[#2D2D44] text-[11px] uppercase tracking-widest mb-1">Akıllı Akış</h4>
-                                <p className="text-[10px] text-slate-500 font-bold leading-relaxed">
-                                    Size en uygun haberler ve topluluk oyları yapay zeka tarafından gerçek zamanlı derlenmektedir.
-                                </p>
+                        <section>
+                            <div className="flex items-center gap-2 mb-1.5 opacity-40">
+                                <Fingerprint className="w-3 h-3 text-[#10b981]" />
+                                <h4 className="text-[10px] font-black uppercase tracking-[0.4em] font-mono">KATEGORİLER</h4>
                             </div>
+                            <nav className="grid grid-cols-1 gap-0.5">
+                                {categories.map(cat => (
+                                    <button 
+                                        key={cat.id}
+                                        onClick={() => setActiveTab(cat.id)}
+                                        className={`flex items-center gap-4 px-5 py-1.5 rounded-xl transition-all duration-300 ${activeTab === cat.id ? 'text-[#10b981] bg-[#10b981]/5 border border-[#10b981]/10' : 'text-white/20 hover:text-white/40'}`}
+                                    >
+                                        <cat.icon className="w-4 h-4" />
+                                        <span className="text-[13px] font-black uppercase tracking-widest font-mono">{cat.label}</span>
+                                    </button>
+                                ))}
+                            </nav>
+                        </section>
+                    </div>
+
+                    <div className="mt-auto pt-8 border-t border-white/5">
+                        <div className="flex items-center gap-4 p-4 bg-white/[0.02] rounded-2xl border border-white/5 opacity-40 hover:opacity-100 transition-opacity cursor-pointer">
+                            <Settings className="w-4 h-4" />
+                            <span className="text-[9px] font-black uppercase tracking-widest font-mono">Ayarlar</span>
                         </div>
                     </div>
                 </aside>
 
-                {/* MIDDLE COLUMN - REELS/TIKTOK FEED */}
-                <section className="flex-1 w-full h-full relative py-6 flex justify-center">
-                    {/* Mobile menu */}
-                    <div className="lg:hidden absolute top-4 left-0 right-0 z-50 px-4 overflow-x-auto no-scrollbar flex items-center gap-2 pb-2">
-                        <button 
-                            onClick={() => setActiveTab('Sana Özel')}
-                            className={`flex-shrink-0 px-5 py-2.5 rounded-full text-[10px] font-black tracking-widest uppercase transition-all shadow-md ${activeTab === 'Sana Özel' ? 'bg-[#B59954] text-white' : 'bg-white/90 text-slate-500 border border-slate-100'}`}
-                        >
-                            Size Özel
-                        </button>
-                        {categories.map((cat) => (
-                            <button 
-                                key={cat}
-                                onClick={() => setActiveTab(cat)}
-                                className={`flex-shrink-0 px-5 py-2.5 rounded-full text-[10px] font-black tracking-widest uppercase transition-all shadow-md ${activeTab === cat ? 'bg-white text-[#B59954] border-2 border-[#B59954]' : 'bg-white/60 text-slate-400 border border-slate-200'}`}
-                            >
-                                {cat}
-                            </button>
-                        ))}
-                    </div>
-
-                    <div className="w-full max-w-[540px] h-full overflow-y-auto snap-y snap-mandatory no-scrollbar rounded-[3.5rem]" style={{ scrollBehavior: 'smooth' }}>
+                {/* CONTENT AREA */}
+                <div className="flex-1 relative bg-black overflow-hidden">
+                    <div className="w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar scroll-smooth">
                         {loading ? (
-                            <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-white/40 border border-white rounded-[3.5rem] animate-pulse">
-                                <div className="w-12 h-12 border-4 border-[#B59954] border-t-transparent rounded-full animate-spin" />
+                            <div className="w-full h-full flex flex-col items-center justify-center space-y-6">
+                                <div className="w-16 h-16 border-2 border-[#10b981]/10 border-t-[#10b981] rounded-full animate-spin" />
+                                <span className="text-[10px] font-black text-[#10b981] uppercase tracking-[0.5em] font-mono">Veri İşleniyor</span>
                             </div>
                         ) : newsItems.length === 0 ? (
-                            <div className="w-full h-full flex flex-col items-center justify-center bg-white/40 border border-white rounded-[3.5rem] snap-center">
-                                <Activity className="w-16 h-16 text-slate-200 mb-6" />
-                                <span className="text-[11px] font-black text-slate-400 uppercase tracking-[0.4em]">Üzgünüz, henüz içerik yok</span>
+                            <div className="w-full h-full flex flex-col items-center justify-center text-white/20">
+                                <AlertTriangle className="w-12 h-12 mb-4" />
+                                <span className="text-[11px] font-black uppercase tracking-widest font-mono">DOSYA BULUNAMADI</span>
                             </div>
                         ) : (
-                            <AnimatePresence>
-                                {newsItems.map((item) => {
-                                    const nId = item.id.toString()
-                                    const inter = interactions[nId] || { like: false, trust: false, suspect: false }
-                                    
-                                    // Mock community stats logic based on AI verdict
-                                    const baseTrust = item.verdict === 'DOĞRULANDI' ? 82 : (item.verdict === 'YANILTICI' ? 14 : 45)
-                                    const dynamicTrust = inter.trust ? baseTrust + 1 : (inter.suspect ? baseTrust - 1 : baseTrust)
+                            newsItems.map((item) => {
+                                if (!item || !item.id) return null;
+                                const nId = item.id.toString()
+                                const inter = interactions[nId] || { like: false, trust: false, suspect: false }
+                                
+                                return (
+                                    <section key={item.id} className="w-full h-full snap-start snap-always relative overflow-hidden flex items-center justify-center p-4 lg:p-12">
+                                        {/* Card Container */}
+                                        <div className="w-full max-w-5xl h-full lg:h-[85%] bg-[#080c08] rounded-[2.5rem] overflow-hidden relative border border-white/5 flex flex-col lg:flex-row group">
+                                            {/* Corners */}
+                                            <div className="absolute top-8 left-8 w-6 h-6 border-t-2 border-l-2 border-[#10b981]/20 z-20" />
+                                            <div className="absolute top-8 right-8 w-6 h-6 border-t-2 border-r-2 border-[#10b981]/20 z-20" />
+                                            <div className="absolute bottom-8 left-8 w-6 h-6 border-b-2 border-l-2 border-[#10b981]/20 z-20" />
+                                            <div className="absolute bottom-8 right-8 w-6 h-6 border-b-2 border-r-2 border-[#10b981]/20 z-20" />
 
-                                    return (
-                                    <div key={item.id} className="w-full h-[calc(100vh-140px)] snap-start snap-always flex items-center justify-center p-2 lg:p-0 mb-8 relative">
-                                        
-                                        {/* CARD */}
-                                        <div className="w-full h-full bg-slate-50 relative rounded-[3rem] overflow-hidden shadow-[0_40px_80px_rgb(0,0,0,0.1)] border border-white group">
-                                            
-                                            {/* Media */}
-                                            <div className="absolute inset-0 grayscale-[0.2] transition-all duration-700 group-hover:scale-110 group-hover:grayscale-0">
+                                            {/* Visual Area */}
+                                            <div className="w-full lg:w-[45%] h-[40%] lg:h-full relative overflow-hidden bg-black">
                                                 <img 
-                                                    src={item.image_url || getCategoryPlaceholder(item.category)} 
-                                                    alt={item.title} 
-                                                    className="w-full h-full object-cover" 
+                                                    src={item.image_url || `https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&q=80&w=1080`} 
+                                                    className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-1000"
+                                                    alt={item.title}
                                                 />
-                                                <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/80" />
-                                            </div>
-
-                                            {/* Top Info */}
-                                            <div className="absolute top-8 left-8 right-8 flex flex-col gap-3 z-20">
-                                                <div className="flex justify-between items-start">
-                                                    <div className="flex items-center gap-3 bg-white/10 backdrop-blur-xl px-4 py-2 rounded-2xl border border-white/20 shadow-2xl">
-                                                        <div className="w-6 h-6 rounded-full bg-white flex items-center justify-center shadow-sm">
-                                                            <Globe className="w-3.5 h-3.5 text-[#B59954]" />
-                                                        </div>
-                                                        <span className="text-[10px] text-white font-black uppercase tracking-widest">{item.sources?.name || 'FactCheck News'}</span>
-                                                    </div>
-
-                                                    <div className="flex flex-col gap-2 items-end">
-                                                        {/* AI Verdict */}
-                                                        <div className="flex items-center gap-2 bg-white/95 backdrop-blur-3xl px-4 py-2 rounded-2xl shadow-xl border border-white">
-                                                            {item.verdict === 'DOĞRULANDI' ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : 
-                                                            item.verdict === 'YANILTICI' ? <XCircle className="w-4 h-4 text-rose-500" /> : 
-                                                            <AlertTriangle className="w-4 h-4 text-[#B59954]" />}
-                                                            <span className={`text-[10px] font-black uppercase tracking-widest ${
-                                                                item.verdict === 'DOĞRULANDI' ? 'text-emerald-600' : 
-                                                                item.verdict === 'YANILTICI' ? 'text-rose-600' : 'text-[#B59954]'
-                                                            }`}>
-                                                                {item.verdict || 'İNCELENİYOR'}
-                                                            </span>
-                                                        </div>
-                                                        
-                                                        {/* Community Consensus Badge */}
-                                                        <div className="flex items-center gap-2 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10">
-                                                            <ShieldCheck className={`w-3.5 h-3.5 ${dynamicTrust > 50 ? 'text-emerald-400' : 'text-rose-400'}`}/>
-                                                            <span className="text-[9px] font-bold text-white uppercase tracking-wider">Topluluk: %{dynamicTrust} Güven</span>
-                                                        </div>
+                                                <div className="absolute inset-0 bg-gradient-to-r from-[#080c08] via-transparent to-transparent hidden lg:block" />
+                                                <div className="absolute inset-0 bg-gradient-to-t from-[#080c08] via-transparent to-transparent lg:hidden" />
+                                                
+                                                <div className="absolute top-12 left-12 z-30">
+                                                    <div className="px-4 py-2 bg-[#10b981] rounded-full flex items-center gap-2 shadow-2xl">
+                                                        <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                                                        <span className="text-[10px] font-black text-black uppercase tracking-widest font-mono">
+                                                            {item.category || 'ANALİZ'}
+                                                        </span>
                                                     </div>
                                                 </div>
-
-                                                {/* Algorithm Match Badge (Personalization Engine) */}
-                                                {item.algorithmMatch && (
-                                                    <motion.div initial={{opacity:0, y:-10}} animate={{opacity:1, y:0}} className="self-start flex items-center gap-2 bg-[#B59954] px-3 py-1.5 rounded-xl shadow-lg border border-[#D4B773]">
-                                                        <Sparkles className="w-3.5 h-3.5 text-white animate-pulse" />
-                                                        <span className="text-[9px] font-black text-white uppercase tracking-wider">
-                                                            Algoritma: %{item.algorithmMatch.score} Eşleşme
-                                                        </span>
-                                                    </motion.div>
-                                                )}
                                             </div>
 
-                                            {/* Bottom Content */}
-                                            <div className="absolute bottom-0 left-0 right-20 p-8 md:p-12 z-20">
-                                                <span className="inline-block px-4 py-1.5 bg-[#B59954] text-white text-[10px] font-black uppercase tracking-widest rounded-full mb-4 shadow-xl shadow-[#B59954]/30">
-                                                    {item.category || 'GÜNDEM'}
-                                                </span>
-                                                
-                                                <h3 className="text-3xl md:text-4xl font-black text-white mb-4 leading-tight drop-shadow-2xl">
+                                            {/* Content Area */}
+                                            <div className="flex-1 p-6 lg:p-10 flex flex-col justify-center relative overflow-hidden">
+                                                {/* Source & Date */}
+                                                <div className="flex items-center gap-3 mb-3">
+                                                    <div className="flex items-center gap-2 px-3 py-1 bg-white/5 rounded-lg border border-white/10">
+                                                        <Globe className="w-3 h-3 text-[#10b981]" />
+                                                        {item.source_url ? (
+                                                            <a 
+                                                                href={item.source_url} 
+                                                                target="_blank" 
+                                                                rel="noopener noreferrer"
+                                                                className="text-[10px] font-black text-[#10b981] uppercase tracking-widest font-mono hover:text-white transition-colors"
+                                                                onClick={e => e.stopPropagation()}
+                                                            >
+                                                                {item.source_name || 'Kaynak'}
+                                                            </a>
+                                                        ) : (
+                                                            <span className="text-[10px] font-black text-[#10b981] uppercase tracking-widest font-mono">
+                                                                {item.source_name || 'Kaynak'}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <span className="text-white/20 text-[10px] font-mono">
+                                                        {new Date(item.published_at || Date.now()).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}
+                                                    </span>
+                                                </div>
+
+                                                {/* Title */}
+                                                <h2 className="text-xl lg:text-3xl font-black leading-tight text-white mb-2 line-clamp-2">
                                                     {item.title}
-                                                </h3>
-                                                
-                                                <p className="text-white/80 font-medium text-base md:text-lg line-clamp-3 mb-8 leading-relaxed drop-shadow-md">
-                                                    {item.content || 'Yapay zeka analiz raporu hazırlanıyor...'}
-                                                </p>
+                                                </h2>
 
-                                                <Link 
-                                                    href={`/verify?text=${encodeURIComponent(item.title)}`}
-                                                    className="w-full py-5 bg-white hover:bg-[#D4B773] hover:text-white text-[#2C2C3E] font-black text-[11px] uppercase tracking-[0.3em] rounded-[2rem] transition-all flex items-center justify-center gap-3 shadow-2xl active:scale-95 translate-y-2 group-hover:translate-y-0 opacity-0 group-hover:opacity-100 duration-500"
-                                                >
-                                                    <Search className="w-4 h-4" /> Detaylar ve Analizi Gör
-                                                </Link>
+                                                {/* First sentences - prominent but smaller font */}
+                                                {item.content && (
+                                                    <p className="text-white/80 text-xs lg:text-sm font-semibold leading-relaxed mb-2 line-clamp-3">
+                                                        {item.content.split(/[.!?]/).slice(0, 2).join('. ').trim()}.
+                                                    </p>
+                                                )}
+
+                                                {/* Rest of content - even smaller and muted */}
+                                                {item.content && item.content.split(/[.!?]/).length > 2 && (
+                                                    <p className="text-white/30 text-[10px] lg:text-[11px] leading-relaxed mb-4 line-clamp-2 font-light">
+                                                        {item.content.split(/[.!?]/).slice(2).join('. ').trim()}
+                                                    </p>
+                                                )}
+
+                                                {/* Primary CTAs */}
+                                                <div className="flex items-center gap-2 mb-4">
+                                                    <Link
+                                                        href={`/verify?text=${encodeURIComponent(item.title)}`}
+                                                        className="flex items-center gap-2 px-5 py-3 bg-[#10b981] text-black rounded-xl text-[11px] font-black uppercase tracking-widest font-mono hover:bg-[#0d9c6e] transition-all hover:scale-105 active:scale-95 shadow-[0_0_20px_-5px_rgba(16,185,129,0.4)]"
+                                                    >
+                                                        <ShieldCheck className="w-3.5 h-3.5" />
+                                                        Raporu Gör
+                                                    </Link>
+
+                                                    {(item.source_url || item.url) && (
+                                                        <a
+                                                            href={item.source_url || item.url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="flex items-center gap-2 px-5 py-3 bg-white/5 border border-white/10 text-white/60 rounded-xl text-[11px] font-black uppercase tracking-widest font-mono hover:bg-white/10 hover:text-white transition-all"
+                                                        >
+                                                            <Globe className="w-3.5 h-3.5" />
+                                                            Kaynak
+                                                        </a>
+                                                    )}
+                                                </div>
+
+                                                {/* Interaction Bar */}
+                                                <div className="flex items-center gap-2 pt-4 border-t border-white/5">
+                                                    <button 
+                                                        onClick={() => handleInteract(nId, 'like')}
+                                                        className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-all duration-300 text-[10px] font-black font-mono ${inter.like ? 'bg-rose-500 border-rose-500 text-white' : 'bg-white/5 border-white/10 text-white/40 hover:border-rose-500/50 hover:text-rose-400'}`}
+                                                    >
+                                                        <Heart className={`w-3.5 h-3.5 ${inter.like ? 'fill-current' : ''}`} />
+                                                        <span>{item.stats?.like || 0}</span>
+                                                    </button>
+
+                                                    <button 
+                                                        onClick={() => handleInteract(nId, 'trust')}
+                                                        className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-all duration-300 text-[10px] font-black font-mono ${inter.trust ? 'bg-blue-500/20 border-blue-500 text-blue-400' : 'bg-white/5 border-white/10 text-white/40 hover:border-blue-500/50'}`}
+                                                    >
+                                                        <ShieldCheck className="w-3.5 h-3.5" />
+                                                        Güvenli ({item.stats?.vote_trust || 0})
+                                                    </button>
+
+                                                    <button 
+                                                        onClick={() => handleInteract(nId, 'suspect')}
+                                                        className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-all duration-300 text-[10px] font-black font-mono ${inter.suspect ? 'bg-red-500/20 border-red-500 text-red-400' : 'bg-white/5 border-white/10 text-white/40 hover:border-red-500/50'}`}
+                                                    >
+                                                        <AlertTriangle className="w-3.5 h-3.5" />
+                                                        Şüpheli ({item.stats?.vote_suspicious || 0})
+                                                    </button>
+                                                </div>
                                             </div>
-
-                                            {/* Floating Menu - Interactive Consensus Network */}
-                                            <div className="absolute bottom-12 right-6 z-30 flex flex-col gap-5 items-center">
-                                                
-                                                {/* Like Button */}
-                                                <button onClick={() => handleInteract(nId, 'like')} className="group flex flex-col items-center gap-1">
-                                                    <div className={`w-14 h-14 rounded-full backdrop-blur-xl border flex items-center justify-center hover:scale-110 active:scale-90 transition-all shadow-2xl ${inter.like ? 'bg-rose-500 border-rose-400' : 'bg-white/10 border-white/20 hover:bg-rose-500/80'}`}>
-                                                        <Heart className={`w-6 h-6 ${inter.like ? 'text-white fill-white' : 'text-white'}`} />
-                                                    </div>
-                                                    <span className="text-[9px] font-black text-white uppercase tracking-widest opacity-80 shadow-sm mt-1">{inter.like ? '1.2K' : 'Beğen'}</span>
-                                                </button>
-                                                
-                                                {/* Trust Vote */}
-                                                <button onClick={() => handleInteract(nId, 'trust')} className="group flex flex-col items-center gap-1">
-                                                    <div className={`w-14 h-14 rounded-full backdrop-blur-xl border flex items-center justify-center hover:scale-110 active:scale-90 transition-all shadow-2xl ${inter.trust ? 'bg-emerald-500 border-emerald-400' : 'bg-white/10 border-white/20 hover:bg-emerald-500/80'}`}>
-                                                        <ShieldCheck className={`w-6 h-6 text-white`} />
-                                                    </div>
-                                                    <span className="text-[9px] font-black text-white uppercase tracking-widest opacity-80 shadow-sm mt-1">Güven</span>
-                                                </button>
-
-                                                {/* Suspect Vote */}
-                                                <button onClick={() => handleInteract(nId, 'suspect')} className="group flex flex-col items-center gap-1">
-                                                    <div className={`w-14 h-14 rounded-full backdrop-blur-xl border flex items-center justify-center hover:scale-110 active:scale-90 transition-all shadow-2xl ${inter.suspect ? 'bg-orange-500 border-orange-400' : 'bg-white/10 border-white/20 hover:bg-orange-500/80'}`}>
-                                                        <AlertTriangle className={`w-6 h-6 text-white`} />
-                                                    </div>
-                                                    <span className="text-[9px] font-black text-white uppercase tracking-widest opacity-80 shadow-sm mt-1">Şüpheli</span>
-                                                </button>
-
-                                                {/* Share */}
-                                                <button onClick={copyLink} className="group flex flex-col items-center gap-1">
-                                                    <div className="w-12 h-12 rounded-full bg-white/10 backdrop-blur-xl border border-white/20 flex items-center justify-center hover:bg-white/20 hover:scale-110 active:scale-90 transition-all shadow-2xl mt-2">
-                                                        <Share className="w-5 h-5 text-white" />
-                                                    </div>
-                                                </button>
-                                            </div>
-
                                         </div>
-                                    </div>
-                                    )
-                                })}
-                            </AnimatePresence>
+                                    </section>
+                                )
+                            })
                         )}
                     </div>
-                </section>
+                </div>
             </div>
         </main>
     )

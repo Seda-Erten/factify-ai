@@ -11,17 +11,16 @@ import {
     ArrowLeft,
     CheckCircle2,
     Clock,
-    Award,
-    Info,
     Fingerprint,
     Lock,
     Settings,
     Globe,
-    ShieldAlert
+    ShieldAlert,
+    Heart
 } from 'lucide-react'
-import { useAuth } from '../../contexts/AuthContext'
-import { getProfile, updateProfile } from '../../utils/supabase-helpers'
 import Link from 'next/link'
+import { useAuth } from '../../contexts/AuthContext'
+import { getProfile, updateProfile, getUserInteractions } from '../../utils/supabase-helpers'
 
 export default function ProfilePage() {
     const { user, t, refreshProfile } = useAuth()
@@ -31,6 +30,9 @@ export default function ProfilePage() {
     const [loading, setLoading] = useState(false)
     const [success, setSuccess] = useState(false)
     const [mounted, setMounted] = useState(false)
+    const [activeTab, setActiveTab] = useState<'settings' | 'likes' | 'trust' | 'suspect'>('settings')
+    const [interactedNews, setInteractedNews] = useState<any[]>([])
+    const [interactionsLoading, setInteractionsLoading] = useState(false)
 
     useEffect(() => {
         setMounted(true)
@@ -38,6 +40,12 @@ export default function ProfilePage() {
             fetchProfile()
         }
     }, [user])
+
+    useEffect(() => {
+        if (activeTab !== 'settings' && user) {
+            fetchInteractions()
+        }
+    }, [activeTab, user])
 
     const fetchProfile = async () => {
         if (!user) return
@@ -50,6 +58,19 @@ export default function ProfilePage() {
             setFullName(user.user_metadata?.full_name || '')
             setAvatarUrl(user.user_metadata?.avatar_url || '')
         }
+    }
+
+    const fetchInteractions = async () => {
+        if (!user) return
+        setInteractionsLoading(true)
+        const actionMap: Record<string, string> = {
+            'likes': 'like',
+            'trust': 'vote_trust',
+            'suspect': 'vote_suspicious'
+        }
+        const { data } = await getUserInteractions(user.id, actionMap[activeTab])
+        if (data) setInteractedNews(data)
+        setInteractionsLoading(false)
     }
 
     const handleUpdateProfile = async (e: React.FormEvent) => {
@@ -74,192 +95,227 @@ export default function ProfilePage() {
     if (!mounted || !user) return null
 
     return (
-        <main className="min-h-screen bg-[#FDFCFB] selection:bg-[#D4B773]/30 relative flex flex-col pt-32 pb-20">
-            {/* BRAND BACKGROUND */}
-            <div className="fixed inset-0 z-0 bg-gradient-to-br from-[#FFFDF0]/80 via-[#FDF0CA]/80 to-[#E8CE90]/80 opacity-60 pointer-events-none" />
-            <div className="fixed inset-0 z-0" style={{
-                background: 'radial-gradient(circle at 85% 15%, rgba(212, 183, 115, 0.2), transparent 40%), radial-gradient(circle at 15% 85%, rgba(45, 45, 68, 0.05), transparent 40%)',
+        <main className="min-h-screen bg-[#050a06] selection:bg-[#10b981]/30 relative flex flex-col pt-32 pb-20">
+            {/* EMERALD NOIR BACKGROUND */}
+            <div className="fixed inset-0 z-0 bg-[#050a06]" />
+            <div className="fixed inset-0 z-0 opacity-20" style={{
+                background: 'radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.1), transparent 40%), radial-gradient(circle at 15% 85%, rgba(16, 185, 129, 0.05), transparent 40%)',
                 filter: 'blur(100px)'
             }} />
             
+            <div className="absolute inset-0 opacity-[0.02] pointer-events-none" 
+              style={{ 
+                backgroundImage: 'linear-gradient(rgba(16,185,129,0.2) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.2) 1px, transparent 1px)', 
+                backgroundSize: '40px 40px' 
+              }} 
+            />
+
             <div className="max-w-[1200px] mx-auto w-full px-6 md:px-14 lg:px-24 relative z-10">
-                <header className="mb-16 border-b border-black/5 pb-12 flex flex-col md:flex-row md:items-end justify-between gap-10">
+                <header className="mb-16 border-b border-white/5 pb-12 flex flex-col md:flex-row md:items-end justify-between gap-10">
                     <div className="space-y-4">
-                        <Link href="/dashboard" className="inline-flex items-center gap-3 text-slate-400 hover:text-[#B59954] transition-all text-[9px] font-black uppercase tracking-[0.5em] mb-6 group">
+                        <Link href="/dashboard" className="inline-flex items-center gap-3 text-white/20 hover:text-[#10b981] transition-all text-[9px] font-black uppercase tracking-[0.5em] mb-6 group font-mono">
                             <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" /> BACK_TO_COMMAND_CENTER
                         </Link>
-                        <h1 className="text-5xl md:text-6xl font-black text-[#2D2D44] tracking-tight uppercase leading-[0.95]">
-                            Profil <span className="font-serif italic lowercase font-normal text-[#B59954]">konfigürasyonu.</span>
+                        <h1 className="text-5xl md:text-6xl font-black text-white tracking-tight uppercase leading-[0.95]">
+                            Profil <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#10b981] to-[#34d399] italic lowercase font-normal">konfigürasyonu.</span>
                         </h1>
                     </div>
-                    <div className="text-[10px] font-black text-[#B59954] uppercase tracking-[0.3em] italic flex items-center gap-4 bg-white/80 backdrop-blur-xl px-8 py-4 rounded-full border border-slate-100 shadow-xl">
-                        <Shield className="w-5 h-5 text-emerald-500" />
+                    <div className="text-[10px] font-black text-[#10b981] uppercase tracking-[0.3em] italic flex items-center gap-4 bg-white/5 backdrop-blur-3xl px-8 py-4 rounded-full border border-white/5 shadow-2xl font-mono">
+                        <Shield className="w-5 h-5 text-emerald-500 shadow-[0_0_8px_#10b981]" />
                         ACCESS_LEVEL: LEVEL_4_ANALYST
                     </div>
                 </header>
 
-                <div className="grid lg:grid-cols-12 gap-16">
-                    {/* Left Info Column */}
-                    <div className="lg:col-span-4 self-start">
-                        <div className="bg-white border border-slate-100 p-12 rounded-[3.5rem] shadow-[0_30px_80px_rgba(0,0,0,0.03)] text-center relative overflow-hidden group">
-                            <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-[#B59954] to-[#D4B773]" />
-                            
-                            <div className="relative inline-block mb-10">
-                                <div className="w-40 h-40 rounded-full border-[6px] border-white bg-slate-50 flex items-center justify-center overflow-hidden shadow-2xl relative group/avatar">
-                                    {avatarUrl ? (
-                                        <img src={avatarUrl} alt="Profile" className="w-full h-full object-cover group-hover/avatar:scale-110 transition-transform duration-700" />
-                                    ) : (
-                                        <User className="w-16 h-16 text-slate-200" />
-                                    )}
-                                    <button 
-                                        type="button"
-                                        onClick={() => {
-                                            const url = prompt('Profil Fotoğrafı URL\'si girin:')
-                                            if (url) setAvatarUrl(url)
-                                        }}
-                                        className="absolute inset-0 bg-[#2D2D44]/60 opacity-0 group-hover/avatar:opacity-100 transition-all duration-300 flex flex-col items-center justify-center text-white backdrop-blur-sm"
-                                    >
-                                        <Camera className="w-6 h-6 mb-2" />
-                                        <span className="text-[8px] font-black uppercase tracking-widest">Update Photo</span>
-                                    </button>
-                                </div>
-                                <div className="absolute -bottom-2 -right-2 bg-[#B59954] text-white p-3.5 rounded-2xl shadow-xl border-4 border-white rotate-12">
-                                    <Fingerprint className="w-5 h-5" />
-                                </div>
-                            </div>
-                            
-                            <h3 className="text-3xl font-black text-[#2D2D44] mb-3 tracking-tighter">{fullName || user.email?.split('@')[0]}</h3>
-                            <p className="text-[10px] font-black text-[#B59954] uppercase tracking-[0.4em] mb-10 font-mono">ID: {user.id.substring(0, 8)}</p>
-                            
-                            <div className="space-y-6 text-left border-t border-slate-50 pt-10">
-                                <div className="space-y-1">
-                                    <p className="text-[9px] font-black text-slate-300 uppercase tracking-widest">Sistem E-postası</p>
-                                    <div className="flex items-center gap-3 text-[11px] font-bold text-[#2D2D44] break-all">
-                                        <Mail className="w-4 h-4 text-[#B59954] shrink-0" />
-                                        <span>{user.email}</span>
-                                    </div>
-                                </div>
-                                <div className="space-y-1">
-                                    <p className="text-[9px] font-black text-slate-300 uppercase tracking-widest">Katılım Tarihi</p>
-                                    <div className="flex items-center gap-3 text-[11px] font-bold text-[#2D2D44]">
-                                        <Clock className="w-4 h-4 text-[#B59954] shrink-0" />
-                                        <span>{new Date(user.created_at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Right Form Column */}
-                    <div className="lg:col-span-8">
-                        <form onSubmit={handleUpdateProfile} className="bg-white border border-slate-100 p-16 rounded-[4rem] shadow-[0_40px_120px_rgba(0,0,0,0.04)] space-y-12">
-                            <div className="flex items-center gap-6 border-b border-slate-50 pb-8">
-                                <div className="w-12 h-12 bg-[#B59954]/10 rounded-2xl flex items-center justify-center">
-                                    <Settings className="w-6 h-6 text-[#B59954]" />
-                                </div>
-                                <div>
-                                    <h3 className="text-2xl font-black text-[#2D2D44] uppercase tracking-tight">Kimlik Ayarları</h3>
-                                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Update your personal identification records</p>
-                                </div>
-                            </div>
-                            
-                            <AnimatePresence mode="wait">
-                                {success && (
-                                    <motion.div 
-                                        key="success-message"
-                                        initial={{ opacity: 0, height: 0 }}
-                                        animate={{ opacity: 1, height: 'auto' }}
-                                        exit={{ opacity: 0, height: 0 }}
-                                        className="p-6 bg-emerald-50 border border-emerald-100 text-emerald-700 text-[10px] font-black uppercase tracking-[0.2em] rounded-[2rem] flex items-center gap-4 shadow-sm"
-                                    >
-                                        <div className="w-8 h-8 bg-emerald-500 text-white rounded-full flex items-center justify-center shrink-0">
-                                            <CheckCircle2 className="w-4 h-4" />
-                                        </div>
-                                        SİSTEM_GÜNCELLEMESİ_BAŞARILI // VERİLER_SENKRONİZE_EDİLDİ
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
-
-                            <div className="grid md:grid-cols-2 gap-10">
-                                <div className="space-y-4">
-                                    <label className="text-[10px] font-black text-[#2D2D44] uppercase tracking-[0.3em] ml-6 block">Analist Tam İsmi</label>
-                                    <input 
-                                        type="text" 
-                                        className="w-full px-10 py-5 bg-slate-50/50 border border-slate-100 rounded-[2rem] focus:border-[#B59954] focus:bg-white outline-none text-sm font-black text-[#2D2D44] transition-all shadow-inner"
-                                        value={fullName}
-                                        onChange={e => setFullName(e.target.value)}
-                                        placeholder="İsminizi girin"
-                                    />
-                                </div>
-                                <div className="space-y-4">
-                                    <label className="text-[10px] font-black text-[#2D2D44] uppercase tracking-[0.3em] ml-6 block">Güvenli E-posta</label>
-                                    <div className="w-full px-10 py-5 bg-slate-100/30 border border-slate-100 rounded-[2rem] text-slate-400 text-sm font-black flex items-center justify-between cursor-not-allowed">
-                                        {user.email}
-                                        <Lock className="w-4 h-4 opacity-30" />
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="space-y-4">
-                                <label className="text-[10px] font-black text-[#2D2D44] uppercase tracking-[0.3em] ml-6 block">Analitik Biyografi</label>
-                                <textarea 
-                                    className="w-full px-10 py-8 bg-slate-50/50 border border-slate-100 rounded-[3rem] focus:border-[#B59954] focus:bg-white outline-none text-sm font-black text-[#2D2D44] transition-all min-h-[160px] resize-none shadow-inner"
-                                    value={bio}
-                                    onChange={e => setBio(e.target.value)}
-                                    placeholder="Profesyonel yetkinliklerinizden bahsedin..."
-                                />
-                            </div>
-
-                            <div className="space-y-4">
-                                <label className="text-[10px] font-black text-[#2D2D44] uppercase tracking-[0.3em] ml-6 block">AVATAR_PATH_URL</label>
-                                <div className="relative">
-                                    <input 
-                                        type="text" 
-                                        className="w-full px-10 py-5 bg-slate-50/50 border border-slate-100 rounded-[2rem] focus:border-[#B59954] focus:bg-white outline-none text-[12px] font-mono font-bold text-[#B59954] transition-all shadow-inner pr-20"
-                                        value={avatarUrl}
-                                        onChange={e => setAvatarUrl(e.target.value)}
-                                        placeholder="Örn: https://images.unsplash.com/..."
-                                    />
-                                    <div className="absolute right-6 top-1/2 -translate-y-1/2 p-2 bg-white rounded-lg shadow-sm">
-                                        <Globe className="w-4 h-4 text-slate-300" />
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="pt-10 border-t border-slate-50 flex justify-end">
-                                <button 
-                                    type="submit"
-                                    disabled={loading}
-                                    className="px-16 py-6 bg-[#2D2D44] hover:bg-[#B59954] disabled:opacity-50 text-white text-[12px] font-black tracking-[0.5em] uppercase transition-all shadow-2xl hover:scale-[1.03] active:scale-95 rounded-full flex items-center gap-4"
-                                >
-                                    {loading ? 'YÜKLENİYOR...' : (
-                                        <>
-                                            <Save className="w-5 h-5" /> VERİLERİ_SİSTEME_İŞLE
-                                        </>
-                                    )}
-                                </button>
-                            </div>
-                        </form>
-
-                        <div className="mt-16 p-12 bg-rose-50/50 border border-rose-100 rounded-[4rem] text-[#2D2D44] flex flex-col md:flex-row items-center gap-10">
-                             <div className="w-20 h-20 bg-white rounded-[2rem] shadow-xl flex items-center justify-center shrink-0">
-                                <ShieldAlert className="w-10 h-10 text-rose-500" />
-                             </div>
-                             <div className="flex-1 text-center md:text-left space-y-3">
-                                 <h4 className="text-xl font-black text-rose-600 uppercase tracking-tight">Kritik Hesap İşlemleri</h4>
-                                 <p className="text-xs font-medium leading-relaxed opacity-60 max-w-md">
-                                    Hesabınızı dondurmak veya verilerinizi tamamen silmek geri alınamaz bir işlemdir. Lütfen bu kararı vermeden önce verilerinizi yedeklediğinizden emin olun.
-                                 </p>
-                             </div>
-                             <button className="px-8 py-4 bg-white border border-rose-200 text-[10px] font-black text-rose-600 uppercase tracking-widest hover:bg-rose-600 hover:text-white transition-all rounded-full shadow-lg">Hesabı Sil</button>
-                        </div>
-                    </div>
+                {/* ADVANCED TAB NAVIGATION */}
+                <div className="flex flex-wrap items-center gap-2 mb-12 p-1.5 bg-white/[0.02] border border-white/5 rounded-2xl w-fit">
+                    <button 
+                        onClick={() => setActiveTab('settings')}
+                        className={`px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest font-mono transition-all flex items-center gap-3 ${activeTab === 'settings' ? 'bg-[#10b981] text-[#050a06] shadow-[0_0_20px_rgba(16,185,129,0.3)]' : 'text-white/30 hover:text-white/60'}`}
+                    >
+                        <Settings className="w-4 h-4" /> HESAP
+                    </button>
+                    <button 
+                        onClick={() => setActiveTab('likes')}
+                        className={`px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest font-mono transition-all flex items-center gap-3 ${activeTab === 'likes' ? 'bg-rose-500 text-white shadow-[0_0_20px_rgba(244,63,94,0.3)]' : 'text-white/30 hover:text-white/60'}`}
+                    >
+                        <Heart className="w-4 h-4" /> BEĞENİLER
+                    </button>
+                    <button 
+                        onClick={() => setActiveTab('trust')}
+                        className={`px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest font-mono transition-all flex items-center gap-3 ${activeTab === 'trust' ? 'bg-emerald-500 text-white shadow-[0_0_20px_rgba(16,185,129,0.3)]' : 'text-white/30 hover:text-white/60'}`}
+                    >
+                        <Shield className="w-4 h-4" /> GÜVENİLENLER
+                    </button>
+                    <button 
+                        onClick={() => setActiveTab('suspect')}
+                        className={`px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest font-mono transition-all flex items-center gap-3 ${activeTab === 'suspect' ? 'bg-amber-500 text-white shadow-[0_0_20px_rgba(245,158,11,0.3)]' : 'text-white/30 hover:text-white/60'}`}
+                    >
+                        <ShieldAlert className="w-4 h-4" /> ŞÜPHELİLER
+                    </button>
                 </div>
 
-                <div className="mt-40 pt-16 border-t border-black/5 flex justify-between items-center text-[10px] font-black text-slate-300 uppercase tracking-[0.5em] italic">
+                <AnimatePresence mode="wait">
+                    {activeTab === 'settings' ? (
+                        <motion.div 
+                            key="settings-tab"
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -20 }}
+                            className="grid lg:grid-cols-12 gap-16"
+                        >
+                            <div className="lg:col-span-4 self-start">
+                                <div className="bg-white/[0.01] border border-white/5 p-12 rounded-[3.5rem] shadow-2xl text-center relative overflow-hidden group backdrop-blur-3xl">
+                                    <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-[#10b981] to-[#34d399]" />
+                                    <div className="relative inline-block mb-10">
+                                        <div className="w-40 h-40 rounded-full border-[6px] border-[#050a06] bg-white/5 flex items-center justify-center overflow-hidden shadow-2xl relative group/avatar">
+                                            {avatarUrl ? (
+                                                <img src={avatarUrl} alt="Profile" className="w-full h-full object-cover group-hover/avatar:scale-110 transition-transform duration-700 opacity-80" />
+                                            ) : (
+                                                <User className="w-16 h-16 text-white/10" />
+                                            )}
+                                            <button type="button" onClick={() => { const url = prompt('URL:'); if (url) setAvatarUrl(url) }} className="absolute inset-0 bg-[#050a06]/80 opacity-0 group-hover/avatar:opacity-100 transition-all duration-300 flex flex-col items-center justify-center text-white backdrop-blur-sm">
+                                                <Camera className="w-6 h-6 mb-2 text-[#10b981]" />
+                                                <span className="text-[8px] font-black uppercase tracking-widest font-mono">Update Photo</span>
+                                            </button>
+                                        </div>
+                                        <div className="absolute -bottom-2 -right-2 bg-[#10b981] text-[#050a06] p-3.5 rounded-2xl shadow-xl border-4 border-[#050a06] rotate-12">
+                                            <Fingerprint className="w-5 h-5" />
+                                        </div>
+                                    </div>
+                                    <h3 className="text-3xl font-black text-white mb-3 tracking-tighter">{fullName || user.email?.split('@')[0]}</h3>
+                                    <p className="text-[10px] font-black text-[#10b981] uppercase tracking-[0.4em] mb-10 font-mono opacity-60">ID: {user.id.substring(0, 8)}</p>
+                                    <div className="space-y-6 text-left border-t border-white/5 pt-10">
+                                        <div className="space-y-1">
+                                            <p className="text-[9px] font-black text-white/20 uppercase tracking-widest font-mono">E-posta</p>
+                                            <div className="flex items-center gap-3 text-[11px] font-bold text-white/70 break-all">
+                                                <Mail className="w-4 h-4 text-[#10b981] shrink-0 opacity-40" />
+                                                <span>{user.email}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="lg:col-span-8">
+                                <form onSubmit={handleUpdateProfile} className="bg-white/[0.01] border border-white/5 p-16 rounded-[4rem] shadow-2xl space-y-12 backdrop-blur-3xl">
+                                    <div className="flex items-center gap-6 border-b border-white/5 pb-8">
+                                        <div className="w-12 h-12 bg-[#10b981]/10 rounded-2xl flex items-center justify-center border border-[#10b981]/20">
+                                            <Settings className="w-6 h-6 text-[#10b981]" />
+                                        </div>
+                                        <div><h3 className="text-2xl font-black text-white uppercase tracking-tight">Kimlik Ayarları</h3></div>
+                                    </div>
+                                    <div className="grid md:grid-cols-2 gap-10">
+                                        <div className="space-y-4">
+                                            <label className="text-[10px] font-black text-white/30 uppercase tracking-widest ml-6 block font-mono">Tam İsim</label>
+                                            <input type="text" className="w-full px-10 py-5 bg-white/5 border border-white/5 rounded-[2rem] text-white outline-none focus:border-[#10b981]/40" value={fullName} onChange={e => setFullName(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-4">
+                                            <label className="text-[10px] font-black text-white/30 uppercase tracking-widest ml-6 block font-mono">E-posta</label>
+                                            <div className="w-full px-10 py-5 bg-white/5 border border-white/5 rounded-[2rem] text-white/20">{user.email}</div>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-4">
+                                        <label className="text-[10px] font-black text-white/30 uppercase tracking-widest ml-6 block font-mono">Analitik Biyografi</label>
+                                        <textarea className="w-full px-10 py-8 bg-white/5 border border-white/5 rounded-[3rem] text-white outline-none min-h-[160px] resize-none" value={bio} onChange={e => setBio(e.target.value)} />
+                                    </div>
+                                    <div className="flex justify-end pt-8">
+                                        <button type="submit" disabled={loading} className="px-16 py-6 bg-[#10b981] text-[#050a06] text-[12px] font-black uppercase tracking-widest rounded-full hover:scale-105 transition-all">
+                                            {loading ? 'YÜKLENİYOR...' : 'VERİLERİ_SİSTEME_İŞLE'}
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </motion.div>
+                    ) : (
+                        <motion.div 
+                            key="interactions-tab"
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -20 }}
+                            className="space-y-12"
+                        >
+                            <div className="flex items-center gap-6 border-b border-white/5 pb-8">
+                                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border ${activeTab === 'likes' ? 'bg-rose-500/10 border-rose-500/20 text-rose-500' : activeTab === 'trust' ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500' : 'bg-amber-500/10 border-amber-500/20 text-amber-500'}`}>
+                                    {activeTab === 'likes' ? <Heart className="w-6 h-6" /> : activeTab === 'trust' ? <Shield className="w-6 h-6" /> : <ShieldAlert className="w-6 h-6" />}
+                                </div>
+                                <div>
+                                    <h3 className="text-2xl font-black text-white uppercase tracking-tight">
+                                        {activeTab === 'likes' ? 'Beğenilenler' : activeTab === 'trust' ? 'Güvenilenler' : 'Şüpheliler'}
+                                    </h3>
+                                    <p className="text-[10px] text-white/20 font-bold uppercase tracking-widest font-mono">Sizin tarafınızdan mühürlenmiş içerikler</p>
+                                </div>
+                            </div>
+
+                            {interactionsLoading ? (
+                                <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
+                                    {[1,2,3].map(i => <div key={i} className="aspect-square bg-white/5 rounded-[2rem] animate-pulse" />)}
+                                </div>
+                            ) : interactedNews.length > 0 ? (
+                                <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
+                                    {interactedNews.map((news) => (
+                                        <Link key={news.id} href={`/verify?text=${encodeURIComponent(news.title)}`} className="group relative aspect-[4/5] bg-white/[0.02] rounded-[2.5rem] overflow-hidden border border-white/5 hover:border-[#10b981]/40 transition-all duration-500 shadow-2xl">
+                                            {/* Background Image with Overlay */}
+                                            <img 
+                                                src={news.image_url || 'https://images.unsplash.com/photo-1504711434969-e33886168f5c'} 
+                                                className="w-full h-full object-cover opacity-20 group-hover:opacity-40 transition-all duration-700 group-hover:scale-110" 
+                                                onError={(e) => {
+                                                    const target = e.target as HTMLImageElement;
+                                                    if (!target.src.includes('unsplash')) {
+                                                        target.src = 'https://images.unsplash.com/photo-1504711434969-e33886168f5c';
+                                                    }
+                                                }}
+                                            />
+                                            <div className="absolute inset-0 bg-gradient-to-t from-[#050a06] via-[#050a06]/40 to-transparent" />
+                                            
+                                            {/* Top Metadata */}
+                                            <div className="absolute top-6 left-6 right-6 flex justify-between items-start">
+                                                <span className="px-3 py-1 bg-[#10b981]/10 border border-[#10b981]/20 rounded-lg text-[8px] font-black text-[#10b981] uppercase tracking-widest font-mono">
+                                                    {news.category || 'GLOBAL'}
+                                                </span>
+                                                <div className="w-8 h-8 rounded-full bg-black/40 backdrop-blur-md border border-white/10 flex items-center justify-center">
+                                                    {activeTab === 'likes' ? <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" /> : activeTab === 'trust' ? <Shield className="w-3.5 h-3.5 text-emerald-500" /> : <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />}
+                                                </div>
+                                            </div>
+
+                                            {/* Bottom Content */}
+                                            <div className="absolute inset-x-8 bottom-8 space-y-3">
+                                                <div className="flex items-center gap-2 text-[8px] font-black text-white/20 uppercase tracking-[0.2em] font-mono">
+                                                    <Clock className="w-2.5 h-2.5" />
+                                                    {news.published_at ? new Date(news.published_at).toLocaleDateString('tr-TR') : 'YENİ_VERİ'}
+                                                </div>
+                                                <h4 className="text-sm md:text-base font-black text-white leading-tight tracking-tight group-hover:text-[#10b981] transition-colors line-clamp-3">
+                                                    {news.title}
+                                                </h4>
+                                                <div className="h-0.5 w-0 group-hover:w-12 bg-[#10b981] transition-all duration-500" />
+                                            </div>
+                                        </Link>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="py-20 text-center space-y-4 bg-white/[0.01] border border-white/5 rounded-[4rem]">
+                                    <ShieldAlert className="w-12 h-12 text-white/10 mx-auto" />
+                                    <p className="text-[10px] font-black text-white/20 uppercase tracking-widest font-mono">Hala hiçbir içeriği mühürlemediniz.</p>
+                                </div>
+                            )}
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
+                {/* BOTTOM ACTIONS SECTION (Common) */}
+                <div className="mt-16 p-12 bg-rose-500/5 border border-rose-500/10 rounded-[4rem] text-white flex flex-col md:flex-row items-center gap-10 backdrop-blur-3xl">
+                    <div className="w-20 h-20 bg-white/5 rounded-[2rem] border border-white/5 shadow-xl flex items-center justify-center shrink-0">
+                        <ShieldAlert className="w-10 h-10 text-rose-500" />
+                    </div>
+                    <div className="flex-1 text-center md:text-left space-y-3">
+                        <h4 className="text-xl font-black text-rose-500 uppercase tracking-tight">Kritik Hesap İşlemleri</h4>
+                        <p className="text-xs font-medium opacity-40 max-w-md">Hesabınızı dondurmak veya verilerinizi silmek geri alınamaz.</p>
+                    </div>
+                    <button className="px-8 py-4 bg-white/5 border border-rose-500/20 text-[10px] font-black text-rose-500 uppercase rounded-full hover:bg-rose-600 transition-all">HESABI_SİL</button>
+                </div>
+
+                <div className="mt-40 pt-16 border-t border-white/5 flex justify-between items-center text-[10px] font-black text-white/10 uppercase tracking-[0.5em] italic font-mono">
                     <span>FACTCHECK_ID_MANAGEMENT // 2026</span>
                     <div className="flex items-center gap-3">
-                        <div className="w-2 h-2 rounded-full bg-[#B59954] opacity-20" />
+                        <div className="w-2 h-2 rounded-full bg-[#10b981] opacity-20" />
                         <span>ENCRYPTED_SESSION</span>
                     </div>
                 </div>

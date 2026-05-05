@@ -41,33 +41,75 @@ async def process_verification(request_text: str, supabase_client):
             print(f"    [!] DB Hatası: {e}")
             return type('obj', (object,), {'data': []})
     
-    async def fetch_live():
+    async def fetch_live_news():
         try: 
-            print("    > Canlı haber ağı taranıyor (Global News API)...")
-            return await asyncio.to_thread(search_realtime_news, refined_query, 4)
+            print("    > Canlı haber ağı taranıyor (Google News)...")
+            return await asyncio.to_thread(search_realtime_news, refined_query, 3, "news")
         except Exception as e: 
             print(f"    [!] Live News Hatası: {e}")
             return []
+            
+    async def fetch_live_search():
+        try: 
+            print("    > Genel web indeksi taranıyor (Google Search)...")
+            return await asyncio.to_thread(search_realtime_news, refined_query, 3, "search")
+        except Exception as e: 
+            print(f"    [!] Web Search Hatası: {e}")
+            return []
 
-    rpc_result, live_news = await asyncio.gather(fetch_db(), fetch_live())
-    print(f"    > Toplam Kaynak: {len(rpc_result.data if rpc_result.data else [])} Arşiv, {len(live_news)} Canlı.")
+    rpc_result, live_news, live_web = await asyncio.gather(fetch_db(), fetch_live_news(), fetch_live_search())
     
-    # Haberleri birleştir
+    raw_sources = (rpc_result.data if rpc_result.data else []) + live_news + live_web
+    
+    # --- SERT KONTEKST FİLTRESİ (STRICT CONTEXT FILTER) ---
+    print(f"    > Ham kaynak sayısı: {len(raw_sources)}. Akıllı filtreleme uygulanıyor...")
+    query_keywords = [k.lower() for k in refined_query.split() if len(k) > 3]
+    
+    filtered_sources = []
+    for src in raw_sources:
+        title = src.get("title", "").lower()
+        content = src.get("content", "").lower()
+        
+        # Başlıkta eşleşme puanı (2x ağırlıklı)
+        title_matches = sum(2 for k in query_keywords if k in title)
+        # İçerikte eşleşme puanı
+        content_matches = sum(1 for k in query_keywords if k in content and k not in title)
+        total_score = title_matches + content_matches
+        
+        # Eşleşen benzersiz kelime oranı
+        unique_matches = sum(1 for k in query_keywords if k in title or k in content)
+        match_ratio = unique_matches / len(query_keywords) if query_keywords else 0
+        
+        # Filtre mantığı: 
+        # 1. Kelimelerin en az %50'si geçmeli 
+        # 2. VE Başlıkta en az bir kritik kelime eşleşmeli
+        if (match_ratio >= 0.5 and title_matches >= 2) or (match_ratio >= 0.7):
+            src["relevance_score"] = (total_score / (len(query_keywords) * 2)) * 100
+            filtered_sources.append(src)
+    
+    # Alaka puanına göre sırala ve en iyi 5'i al
+    filtered_sources = sorted(filtered_sources, key=lambda x: x.get("relevance_score", 0), reverse=True)
+    print(f"    > Filtreleme sonrası: {len(filtered_sources)} kaliteli kaynak kaldı.")
+    
+    # Haberleri birleştir ve ağırlıklandır
     combined_news = []
-    for n in (rpc_result.data if rpc_result.data else []):
-        n["semantic_similarity_score"] = 1.0 - n.get("distance", 0.5)
-        n["source_name"] = "Arşiv Kaynağı"
-        combined_news.append(n)
-    for n in live_news:
-        n["semantic_similarity_score"] = 0.85
-        n["source_name"] = n.get("source_id", "Güncel Kaynak")
+    for n in filtered_sources:
+        n["semantic_similarity_score"] = n.get("semantic_similarity_score", 0.85)
+        n["source_name"] = n.get("source_id", n.get("source_name", "İnternet Kaynağı"))
+        n["authority_score"] = get_source_credibility(n["source_name"])
         combined_news.append(n)
 
-    # KATMAN 4 & 5: OTORİTE ANALİZİ
-    print("[3/7] Kaynak otoritesi ve semantik ağırlıklandırma hesaplanıyor...")
-    weighted_summary = sorted(combined_news, key=lambda x: x.get("semantic_similarity_score", 0), reverse=True)[:5]
-    for n in weighted_summary:
-        n["authority_score"] = get_source_credibility(n.get("source_name", ""))
+    # KATMAN 4 & 5: OTORİTE VE GÜNCELLİK ANALİZİ
+    # Tarihi olanları en başa, en yeni olacak şekilde sırala
+    def sort_key(x):
+        date_str = x.get("published_at", "")
+        # Tarih yoksa çok eski bir tarih varsay
+        dt = date_str if date_str else "1900-01-01"
+        auth = x.get("authority_score", 1.0)
+        sim = x.get("semantic_similarity_score", 0.8)
+        return (dt, auth * sim)
+
+    weighted_summary = sorted(combined_news, key=sort_key, reverse=True)[:5]
 
     # KATMAN 6 & 7: NLI VE BİRLEŞİK RAPORLAMA (TEK LLM ÇAĞRISI)
     print("[4/7] Çelişki analizi (NLI) ve kanıt çapraz kontrolü başlatıldı...")

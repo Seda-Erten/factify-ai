@@ -28,7 +28,8 @@ function getLogoDomain(url:string,name:string){
 const SrcLogo=({url,name}:{url:string;name:string})=>{
   const[imgIdx,setImgIdx]=useState(0)
   const d=getLogoDomain(url,name)
-  const fallbackIcon=<div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-[11px] font-bold text-[#10b981] flex-shrink-0">{name?.charAt(0).toUpperCase()||'S'}</div>
+  const safeName = String(name || 'S')
+  const fallbackIcon=<div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-[11px] font-bold text-[#10b981] flex-shrink-0">{safeName.charAt(0).toUpperCase()}</div>
   if(!d) return fallbackIcon
   const srcs=[
     `https://logo.clearbit.com/${d}`,
@@ -97,9 +98,9 @@ export default function VerifyPage() {
     }, 2000)
 
     const MOCK_LOGS = [
-      "> FactCheck-AI Çekirdek sistemi aktif...",
+      "> FactCheck-AI Analiz motoru başlatılıyor...",
       "> Giriş verisi işleniyor...",
-      "> Haber veri tabanlarına erişildi.",
+      "> Küresel haber arşivleri taranıyor...",
       "> Kaynak güvenilirlik puanları doğrulanıyor...",
       "> Semantik tarama başlatıldı.",
       "> Nihai rapor oluşturuluyor..."
@@ -125,7 +126,7 @@ export default function VerifyPage() {
     setAnalysisResult(null); 
     setSourcesChecked(0)
     try {
-      setAnalysisResult(await verifyClaim(text))
+      setAnalysisResult(await verifyClaim(text, user?.id))
     } catch (e: any) {
       setAnalysisError(e.message || 'Hata')
     } finally {
@@ -133,16 +134,24 @@ export default function VerifyPage() {
     }
   }
 
-  const getV=(v:string)=>{
-    if(!v)return{bg:'bg-white/5',text:'text-white/40',label:'BELİRSİZ', barColor:'bg-white/10'}
+  const getV=(v:string, score:number=0)=>{
+    if(!v)return{bg:'bg-white/5',text:'text-white/40',label:'BELİRSİZ', icon: Info}
     const u=v.toUpperCase()
-    if(u.includes('DOĞRULANDI')||u.includes('EVET'))return{bg:'bg-emerald-500/10',text:'text-emerald-400',label:'DOĞRULANDI', barColor:'bg-emerald-500'}
-    if(u.includes('YALANLANDI')||u.includes('HAYIR'))return{bg:'bg-rose-500/10',text:'text-rose-400',label:'YALANLANDI', barColor:'bg-rose-500'}
-    return{bg:'bg-[#10b981]/10',text:'text-[#10b981]',label:'KARMAŞIK', barColor:'bg-[#10b981]'}
+    
+    // Eğer kesin bir yalanlama yoksa ve güven skoru yüksekse veya karmaşık ama doğruysa
+    if(u.includes('DOĞRULANDI') || u.includes('EVET') || u.includes('TRUE') || u.includes('KARMAŞIK') || u.includes('KISMEN') || (score > 70 && !u.includes('YANILTICI'))) {
+      return {bg:'bg-emerald-500/10', text:'text-emerald-400', label:'DOĞRULANDI', icon: CheckCircle2}
+    }
+    
+    if(u.includes('YANILTICI') || u.includes('YALANLANDI') || u.includes('HAYIR') || u.includes('FALSE') || u.includes('RİSKLİ')) {
+      return {bg:'bg-rose-500/10', text:'text-rose-400', label:'YANILTICI', icon: XCircle}
+    }
+    
+    return {bg:'bg-amber-500/10', text:'text-amber-400', label:'ŞÜPHELİ', icon: AlertTriangle}
   }
 
   if(!mounted)return null
-  const vs = getV(analysisResult?.verdict)
+  const vs = getV(analysisResult?.verdict, analysisResult?.confidence_score)
   const fullAnalysis = (analysisResult?.step_by_step_analysis || '') + (analysisResult?.xai_explanation || '')
   
   const filteredSources = analysisResult?.similar_news?.filter((n:any)=>{
@@ -154,104 +163,104 @@ export default function VerifyPage() {
   const topics = analysisResult?.category ? [analysisResult.category, 'Global Veriler', 'Teyit Ağı'] : ['Güncel Haberler', 'Analiz']
 
   return (
-    <main className="min-h-screen bg-[#050a06] text-white font-sans selection:bg-[#10b981]/40 pt-20 pb-24 relative">
+    <main className="min-h-screen bg-[#050a06] text-white font-sans selection:bg-[#10b981]/40 pt-12 pb-16 relative">
       <div className="fixed inset-0 z-0 bg-[#050a06]" />
       <div className="fixed inset-0 z-0 opacity-30" style={{
           background: 'radial-gradient(circle at 15% 50%, rgba(16, 185, 129, 0.08), transparent 50%), radial-gradient(circle at 85% 30%, rgba(5, 10, 6, 1), transparent 50%)',
           filter: 'blur(80px)'
       }} />
       
-      <div className="max-w-[1400px] mx-auto px-6 md:px-12 pt-12 relative z-10">
+      <div className="max-w-[1400px] mx-auto px-6 md:px-12 pt-6 relative z-10">
         
-        {/* EMERALD TERMINAL INPUT */}
-        <div className="bg-white/[0.01] backdrop-blur-3xl border border-white/5 rounded-[2.5rem] overflow-hidden shadow-[0_40px_100px_rgba(0,0,0,0.8)] mb-12 relative group">
-            <div className="absolute top-0 left-0 w-12 h-12 border-t border-l border-[#10b981]/10 rounded-tl-[2.5rem] pointer-events-none" />
-            <div className="absolute top-0 right-0 w-12 h-12 border-t border-r border-[#10b981]/10 rounded-tr-[2.5rem] pointer-events-none" />
-            
-            <div className="flex flex-col md:flex-row items-stretch">
-                <div className="flex-1 p-10">
-                    <div className="flex items-center gap-3 mb-4 opacity-40">
-                        <div className="w-2 h-2 rounded-full bg-[#10b981] animate-pulse" />
-                        <span className="text-[10px] font-black uppercase tracking-[0.3em] font-mono">FactCheck-AI // V4 PRO & FLASH HYBRID // AKTİF Düğüm: TR-01</span>
+        {/* PERMANENT TOP SEARCH TERMINAL */}
+        <div className="mt-8 mb-10">
+            <div className="bg-white/[0.01] backdrop-blur-3xl border border-white/5 rounded-2xl overflow-hidden shadow-2xl relative group max-w-4xl mx-auto">
+                <div className="absolute top-0 left-0 w-8 h-8 border-t border-l border-[#10b981]/10 rounded-tl-2xl pointer-events-none" />
+                <div className="flex flex-col md:flex-row items-stretch">
+                    <div className="flex-1 p-4 md:p-5">
+                        <div className="flex items-center gap-2 mb-2 opacity-30">
+                            <div className="w-1.5 h-1.5 rounded-full bg-[#10b981] animate-pulse" />
+                            <span className="text-[8px] font-black uppercase tracking-[0.2em] font-mono">FactCheck-AI // CMD_INPUT</span>
+                        </div>
+                        <textarea 
+                            value={analysisText} 
+                            onChange={e=>setAnalysisText(e.target.value)}
+                            onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();handleAnalyze()}}}
+                            placeholder="Doğrulanacak iddiayı buraya bırakın..."
+                            className="w-full bg-transparent outline-none text-base md:text-lg font-bold placeholder:text-white/5 resize-none min-h-[50px] md:min-h-[50px] custom-scrollbar text-white"
+                        />
                     </div>
-                    <textarea 
-                        value={analysisText} 
-                        onChange={e=>setAnalysisText(e.target.value)}
-                        onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();handleAnalyze()}}}
-                        placeholder="Doğrulanacak iddiayı veya haberi buraya bırakın..."
-                        className="w-full bg-transparent outline-none text-2xl font-bold placeholder:text-white/5 resize-none min-h-[100px] custom-scrollbar text-white"
-                    />
-                </div>
-                <div className="md:w-[250px] bg-white/[0.01] border-l border-white/[0.03] p-8 flex flex-col justify-center items-center gap-4">
-                    <button 
-                        onClick={()=>handleAnalyze()} 
-                        disabled={isAnalyzing||!analysisText.trim()}
-                        className="w-full h-24 rounded-2xl bg-[#10b981] hover:bg-[#059669] text-[#050a06] font-black uppercase text-[11px] tracking-[0.3em] shadow-xl transition-all active:scale-95 flex flex-col items-center justify-center gap-3 disabled:opacity-50"
-                    >
-                        {isAnalyzing ? <Loader2 className="animate-spin w-6 h-6"/> : (
-                            <>
-                                <Search className="w-6 h-6"/>
-                                ANALİZ ET
-                            </>
-                        )}
-                    </button>
-                    <div className="flex justify-between w-full px-2">
-                        <div className="flex flex-col"><span className="text-[7px] font-black text-white/20 uppercase">SİSTEM</span><span className="text-[9px] font-bold text-emerald-500 uppercase">Aktif</span></div>
-                        <div className="flex flex-col items-end"><span className="text-[7px] font-black text-white/20 uppercase">GECİKME</span><span className="text-[9px] font-bold font-mono">0.8ms</span></div>
+                    <div className="w-full md:w-[160px] bg-white/[0.01] border-t md:border-t-0 md:border-l border-white/[0.03] p-4 flex flex-col justify-center items-center">
+                        <button 
+                            onClick={()=>handleAnalyze()} 
+                            disabled={isAnalyzing||!analysisText.trim()}
+                            className="w-full h-12 md:h-14 rounded-xl bg-[#10b981] hover:bg-[#059669] text-[#050a06] font-black uppercase text-[10px] tracking-[0.2em] shadow-xl transition-all active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50"
+                        >
+                            <Search className="w-4 h-4"/>
+                            {isAnalyzing ? 'ANALİZ_EDİLİYOR' : 'ANALİZ_ET'}
+                        </button>
                     </div>
                 </div>
             </div>
         </div>
 
+        {/* TOP HEADER (RESULTS) */}
+        {analysisResult && !isAnalyzing && (
+            <div className="flex items-center gap-3 mb-6">
+                <span className="text-[9px] font-black text-[#10b981] uppercase tracking-[0.4em] font-mono">Doğrulama Sonuç Raporu</span>
+                <div className="h-px flex-1 bg-white/5" />
+            </div>
+        )}
+
         <AnimatePresence>
           {isAnalyzing && (
-            <motion.div initial={{opacity:0, scale:0.95}} animate={{opacity:1, scale:1}} exit={{opacity:0}} className="mb-16">
-                <div className="bg-[#080c08] rounded-[2.5rem] p-12 text-white shadow-[0_40px_120px_rgba(0,0,0,0.9)] border border-white/5 relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-[#10b981]/5 blur-[100px] rounded-full pointer-events-none" />
+            <motion.div initial={{opacity:0, scale:0.95}} animate={{opacity:1, scale:1}} exit={{opacity:0}} className="mt-12 mb-10">
+                <div className="bg-[#080c08] rounded-[2rem] p-6 text-white shadow-[0_40px_100px_rgba(0,0,0,0.9)] border border-white/5 relative overflow-hidden max-w-5xl mx-auto">
+                    <div className="absolute top-0 right-0 w-[300px] h-[300px] bg-[#10b981]/5 blur-[80px] rounded-full pointer-events-none" />
                     
                     <div className="relative z-10">
-                        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-8 mb-12">
-                            <div className="flex items-center gap-4">
-                                <div className="w-3 h-3 bg-emerald-500 rounded-full animate-ping shadow-[0_0_10px_#10b981]" />
+                        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-6">
+                            <div className="flex items-center gap-3">
+                                <div className="w-2 h-2 bg-emerald-500 rounded-full animate-ping shadow-[0_0_10px_#10b981]" />
                                 <div className="flex flex-col">
-                                    <span className="text-[10px] font-black tracking-[0.4em] uppercase text-white/40 font-mono">Doğrulama Süreci</span>
-                                    <span className="text-sm font-bold text-[#10b981]">{STAGES[activeStage] || 'Başlatılıyor...'}</span>
+                                    <span className="text-[8px] font-black tracking-[0.3em] uppercase text-white/40 font-mono">Doğrulama Süreci</span>
+                                    <span className="text-[11px] font-bold text-[#10b981]">{STAGES[activeStage] || 'Başlatılıyor...'}</span>
                                 </div>
                             </div>
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-8">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                                 {[
                                     {l:'Kaynaklar', v:sourcesChecked},
-                                    {l:'Düğümler', v:'1,428'},
-                                    {l:'Verimlilik', v:'99.9%'},
+                                    {l:'Kapasite', v:'1.4K'},
+                                    {l:'Güvenlik', v:'SSL'},
                                     {l:'Aşama', v:`${activeStage+1}/${STAGES.length}`}
                                 ].map((m,i)=>(
                                     <div key={i} className="flex flex-col">
-                                        <span className="text-[8px] font-black uppercase text-white/20 mb-1 font-mono">{m.l}</span>
-                                        <span className="text-xl font-mono font-black text-[#10b981]">{m.v}</span>
+                                        <span className="text-[7px] font-black uppercase text-white/20 mb-0.5 font-mono">{m.l}</span>
+                                        <span className="text-xs font-mono font-black text-[#10b981]">{m.v}</span>
                                     </div>
                                 ))}
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-12">
-                            <div className="lg:col-span-8 bg-white/[0.01] border border-white/5 rounded-3xl p-6 font-mono text-[11px] min-h-[200px] flex flex-col justify-end text-white/30">
-                                {logMessages.map((m,i)=>(<div key={i} className="flex gap-4 mb-2"><span>[{new Date().toLocaleTimeString()}]</span> <span className={i===logMessages.length-1?'text-[#10b981] opacity-100':''}>{m}</span></div>))}
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
+                            <div className="lg:col-span-8 bg-white/[0.01] border border-white/5 rounded-2xl p-4 font-mono text-[10px] min-h-[100px] flex flex-col justify-end text-white/20">
+                                {logMessages.map((m,i)=>(<div key={i} className="flex gap-3 mb-1 leading-none"><span>[{new Date().toLocaleTimeString()}]</span> <span className={i===logMessages.length-1?'text-[#10b981] opacity-100':''}>{m}</span></div>))}
                             </div>
-                            <div className="lg:col-span-4 space-y-3">
+                            <div className="lg:col-span-4 space-y-2">
                                 {STAGES.map((s,i)=>(
-                                    <div key={i} className={`p-4 rounded-2xl border transition-all ${i<=activeStage?'bg-white/5 border-emerald-500/20 text-white':'border-white/[0.02] text-white/5'}`}>
-                                        <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-widest font-mono">
+                                    <div key={i} className={`p-2.5 rounded-xl border transition-all ${i<=activeStage?'bg-white/5 border-emerald-500/20 text-white':'border-white/[0.01] text-white/5'}`}>
+                                        <div className="flex justify-between items-center text-[8px] font-bold uppercase tracking-widest font-mono">
                                             <span>{s}</span>
-                                            {i<activeStage && <CheckCircle2 className="w-3 h-3 text-emerald-500"/>}
+                                            {i<activeStage && <CheckCircle2 className="w-2.5 h-2.5 text-emerald-500"/>}
                                         </div>
                                     </div>
                                 ))}
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-8 bg-white/5 p-6 rounded-3xl border border-white/5">
-                            <span className="text-3xl font-mono font-black text-white">{((activeStage+1)/STAGES.length*100).toFixed(0)}%</span>
-                            <div className="flex-1 h-2 bg-white/5 rounded-full overflow-hidden">
+                        <div className="flex items-center gap-6 bg-white/5 p-4 rounded-2xl border border-white/5">
+                            <span className="text-[8px] font-black text-white/20 uppercase tracking-widest font-mono">İlerleme</span>
+                            <div className="flex-1 h-1.5 bg-white/5 rounded-full overflow-hidden">
                                 <motion.div initial={{width:0}} animate={{width:`${(activeStage+1)/STAGES.length*100}%`}} className="h-full bg-gradient-to-r from-[#10b981] to-[#34d399] shadow-[0_0_20px_#10b981]"/>
                             </div>
                         </div>
@@ -262,89 +271,85 @@ export default function VerifyPage() {
         </AnimatePresence>
 
         {analysisResult && !isAnalyzing && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-12">
             <div className="lg:col-span-8">
-              <div className="flex items-center gap-4 mb-6">
-                  <span className="text-[10px] font-black text-[#10b981] uppercase tracking-[0.5em] font-mono">Doğrulama Sonuç Raporu</span>
-                  <div className="h-px flex-1 bg-white/5" />
-              </div>
-              <h1 className="text-[40px] md:text-[56px] font-black text-white leading-[1.05] mb-12 tracking-tight">{analysisText}</h1>
+              <h1 className="text-xl md:text-2xl font-black text-white leading-[1.1] mb-6 tracking-tight">{analysisText}</h1>
               
-              <div className="bg-white/[0.01] backdrop-blur-3xl rounded-[2.5rem] p-10 md:p-12 border border-white/5 shadow-2xl mb-16 relative">
-                <div className="flex items-center justify-between mb-10">
-                    <div className="flex items-center gap-4">
-                        <div className={`px-6 py-2 rounded-full text-[11px] font-black uppercase tracking-widest shadow-lg border border-white/5 ${vs.text} ${vs.bg}`}>
+              <div className="bg-white/[0.01] backdrop-blur-3xl rounded-3xl p-5 border border-white/5 shadow-2xl mb-6 relative">
+                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-5 pb-4 border-b border-white/5">
+                    <div className="flex flex-col md:flex-row items-start md:items-center gap-4">
+                        <div className={`px-6 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-[0.2em] shadow-2xl border flex items-center gap-3 ${vs.text} ${vs.bg} border-white/5`}>
+                            <vs.icon className="w-4 h-4"/>
                             {vs.label}
                         </div>
-                        <div className="flex items-center gap-2 text-[10px] font-black text-white/20 uppercase tracking-widest font-mono">
-                            <Shield className="w-3.5 h-3.5 text-[#10b981]"/> Onaylı Veri
+                        <div className="flex flex-col">
+                            <span className="text-[7px] font-black text-white/20 uppercase tracking-[0.3em] font-mono">DURUM_KODU</span>
+                            <div className="flex items-center gap-1.5 text-[8px] font-black text-[#10b981] uppercase tracking-widest font-mono">
+                                <Shield className="w-2.5 h-2.5"/> SİSTEM_ONAYLI
+                            </div>
                         </div>
                     </div>
-                    <span className={`text-2xl font-mono font-black ${vs.text}`}>{analysisResult.confidence_score?.toFixed(0)}%</span>
                 </div>
                 
-                <div className="flex items-start gap-6 mb-10">
-                    <div className="w-12 h-12 rounded-2xl bg-white/5 border border-white/5 flex items-center justify-center flex-shrink-0 shadow-lg">
-                        <FileText className="w-6 h-6 text-[#10b981]"/>
+                <div className="flex items-start gap-3 mb-5">
+                    <div className="w-9 h-9 rounded-xl bg-white/5 border border-white/5 flex items-center justify-center flex-shrink-0">
+                        <FileText className="w-4 h-4 text-[#10b981]"/>
                     </div>
                     <div>
-                        <h3 className="text-[11px] font-black text-[#10b981] uppercase tracking-widest mb-3 font-mono opacity-60">Analiz Özeti</h3>
-                        <p className="text-xl md:text-2xl font-medium leading-relaxed text-white/90">
+                        <h3 className="text-[9px] font-black text-[#10b981] uppercase tracking-widest mb-1.5 font-mono opacity-60">Analiz Özeti</h3>
+                        <p className="text-base font-medium leading-relaxed text-white/90">
                             {fullAnalysis}
                         </p>
                     </div>
                 </div>
 
                 {analysisResult.findings?.length > 0 && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-5">
                     {analysisResult.findings.map((f:string,i:number)=>(
-                      <div key={i} className="p-6 bg-white/[0.01] border border-white/[0.02] rounded-2xl text-[15px] font-medium text-white/60 hover:border-[#10b981]/20 transition-all flex gap-4">
-                        <span className="text-[#10b981] font-black font-mono">0{i+1}</span>
+                      <div key={i} className="p-3.5 bg-white/[0.01] border border-white/[0.02] rounded-xl text-[12px] font-medium text-white/40 hover:border-[#10b981]/20 transition-all flex gap-3">
+                        <span className="text-[#10b981] font-black font-mono text-[10px]">0{i+1}</span>
                         {f}
                       </div>
                     ))}
                   </div>
                 )}
-
-                <div className="mt-12 pt-8 border-t border-white/5">
-                    <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden">
-                        <motion.div initial={{width:0}} animate={{width:`${analysisResult.confidence_score}%`}} className={`h-full ${vs.barColor} rounded-full`}/>
-                    </div>
-                </div>
               </div>
 
-              <div className="flex items-center justify-between border-b border-white/5 mb-10 pb-6">
-                  <span className="text-2xl font-black text-white">{filteredSources.length} Kaynak</span>
-                  <div className="flex gap-8 text-[11px] font-black uppercase tracking-widest font-mono">
-                      <span onClick={()=>setActiveTab('all')} className={`cursor-pointer transition-all ${activeTab==='all'?'text-[#10b981] border-b-2 border-[#10b981] pb-5 -mb-6.5':'text-white/20 hover:text-white'}`}>Tümü</span>
-                      <span onClick={()=>setActiveTab('db')} className={`cursor-pointer transition-all ${activeTab==='db'?'text-[#10b981] border-b-2 border-[#10b981] pb-5 -mb-6.5':'text-white/20 hover:text-white'}`}>Veritabanı</span>
-                      <span onClick={()=>setActiveTab('live')} className={`cursor-pointer transition-all ${activeTab==='live'?'text-[#10b981] border-b-2 border-[#10b981] pb-5 -mb-6.5':'text-white/20 hover:text-white'}`}>Canlı Ağ</span>
+              <div className="flex flex-col md:flex-row items-start md:items-center justify-between border-b border-white/5 mb-6 pb-3 gap-4">
+                  <span className="text-sm font-black text-white">{filteredSources.length} Kaynak</span>
+                  <div className="flex gap-4 text-[9px] font-black uppercase tracking-widest font-mono overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
+                      <span onClick={()=>setActiveTab('all')} className={`cursor-pointer transition-all whitespace-nowrap ${activeTab==='all'?'text-[#10b981] border-b-2 border-[#10b981] pb-2 md:pb-3 md:-mb-3.5':'text-white/20 hover:text-white'}`}>Tümü</span>
+                      <span onClick={()=>setActiveTab('db')} className={`cursor-pointer transition-all whitespace-nowrap ${activeTab==='db'?'text-[#10b981] border-b-2 border-[#10b981] pb-2 md:pb-3 md:-mb-3.5':'text-white/20 hover:text-white'}`}>Veritabanı</span>
+                      <span onClick={()=>setActiveTab('live')} className={`cursor-pointer transition-all whitespace-nowrap ${activeTab==='live'?'text-[#10b981] border-b-2 border-[#10b981] pb-2 md:pb-3 md:-mb-3.5':'text-white/20 hover:text-white'}`}>Canlı Ağ</span>
                   </div>
               </div>
 
-              <div className="space-y-6">
+              <div className="space-y-4">
                 {filteredSources.map((n:any, i:number)=>(
-                  <div key={i} className="group bg-white/[0.01] p-8 rounded-[2.5rem] border border-white/5 shadow-2xl hover:bg-white/[0.02] hover:border-[#10b981]/20 transition-all duration-500">
-                    <div className="flex items-center justify-between mb-6">
-                        <div className="flex items-center gap-4">
+                  <div key={i} className="group bg-white/[0.01] p-4 rounded-3xl border border-white/5 shadow-2xl hover:bg-white/[0.02] hover:border-[#10b981]/20 transition-all duration-500">
+                    <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center gap-3">
                             <SrcLogo url={n.url} name={n.source_name||n.source_id}/>
                             <div className="flex flex-col">
-                                <span className="font-black text-white">{n.source_name||n.source_id}</span>
-                                <span className="text-[9px] font-bold text-white/30 uppercase tracking-widest flex items-center gap-1.5 font-mono"><Shield className="w-2.5 h-2.5"/> Güvenilir</span>
+                                <span className="font-black text-white text-[13px]">{n.source_name||n.source_id}</span>
+                                <span className="text-[7px] font-bold text-white/30 uppercase tracking-widest flex items-center gap-1 font-mono"><Shield className="w-2 h-2"/> GÜVENİLİR</span>
                             </div>
                         </div>
-                        {n.is_live && <span className="text-[9px] bg-[#10b981] text-[#050a06] px-3 py-1 rounded-full font-black tracking-widest animate-pulse font-mono">LIVE</span>}
+                        {n.is_live && <span className="text-[7px] bg-[#10b981] text-[#050a06] px-1.5 py-0.5 rounded-full font-black tracking-widest animate-pulse font-mono">LIVE</span>}
                     </div>
-                    <h4 className="text-2xl font-bold mb-4 group-hover:text-[#10b981] transition-colors">{n.title}</h4>
-                    <p className="text-white/50 font-medium leading-relaxed mb-6 line-clamp-3">{n.content}</p>
-                    <div className="flex items-center justify-between pt-6 border-t border-white/5">
-                        <div className="flex gap-4 text-[10px] font-bold text-white/20 uppercase tracking-widest font-mono">
-                            <span>Sistem Kaydı</span>
-                            <span>•</span>
-                            <span>{new Date().toLocaleDateString()}</span>
+                    <h4 className="text-base font-bold mb-2 group-hover:text-[#10b981] transition-colors">{n.title}</h4>
+                    <p className="text-white/30 font-medium leading-relaxed mb-4 line-clamp-2 text-[11px]">{n.content}</p>
+                    <div className="flex items-center justify-between pt-3 border-t border-white/5">
+                        <div className="flex gap-3 text-[8px] font-bold text-white/10 uppercase tracking-widest font-mono">
+                            <span>HABER TARİHİ</span>
+                            <span>{(() => {
+                                if (!n.published_at) return 'BELİRSİZ'
+                                const d = new Date(n.published_at)
+                                return isNaN(d.getTime()) ? 'BELİRSİZ' : d.toLocaleDateString('tr-TR')
+                            })()}</span>
                         </div>
-                        <a href={n.url} target="_blank" className="px-6 py-2 bg-white/5 hover:bg-[#10b981] hover:text-[#050a06] rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 group/btn font-mono">
-                            Kaynağa Git <ExternalLink className="w-3.5 h-3.5 group-hover/btn:translate-x-0.5 transition-transform"/>
+                        <a href={n.url} target="_blank" className="px-3 py-1.5 bg-white/5 hover:bg-[#10b981] hover:text-[#050a06] rounded-lg text-[8px] font-black uppercase tracking-widest transition-all flex items-center gap-1 group/btn font-mono">
+                            Kaynağa Git <ExternalLink className="w-3 h-3 group-hover/btn:translate-x-0.5 transition-transform"/>
                         </a>
                     </div>
                   </div>
@@ -352,40 +357,40 @@ export default function VerifyPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-4 space-y-8">
-              <div className="bg-white/[0.01] border border-white/5 text-white p-10 rounded-[2.5rem] shadow-2xl relative overflow-hidden group">
-                <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity"><Database className="w-20 h-20 -rotate-12 translate-x-6 -translate-y-6"/></div>
-                <h4 className="text-[10px] font-black tracking-[0.4em] uppercase text-[#10b981] mb-8 font-mono">Sistem Verileri</h4>
-                <div className="space-y-6">
+            <div className="lg:col-span-4 space-y-6">
+              <div className="bg-white/[0.01] border border-white/5 text-white p-5 rounded-3xl shadow-2xl relative overflow-hidden group">
+                <div className="absolute top-0 right-0 p-3 opacity-5 group-hover:opacity-10 transition-opacity"><Database className="w-14 h-14 -rotate-12 translate-x-4 -translate-y-4"/></div>
+                <h4 className="text-[8px] font-black tracking-[0.3em] uppercase text-[#10b981] mb-4 font-mono">Sistem Verileri</h4>
+                <div className="space-y-3">
                     {[
-                        {l:'İşlem Süresi', v:`${analysisResult.metrics?.processing_time_ms}ms`, i:Clock},
-                        {l:'Sistem Versiyonu', v:'FactCheck v4.0.1', i:Cpu},
-                        {l:'Veri Düğümleri', v:'1,428 Global', i:Database},
-                        {l:'Güvenlik Seviyesi', v:'Layer-7', i:Shield}
+                        {l:'İşlem Süresi', v:`${analysisResult.metrics?.processing_time_ms || 0}ms`, i:Clock},
+                        {l:'Sürüm', v:'v4.0.1', i:Cpu},
+                        {l:'Veri Ağı', v:'1.4K+', i:Database},
+                        {l:'Güvenlik', v:'SSL', i:Shield}
                     ].map((item, i)=>(
-                        <div key={i} className="flex justify-between items-center py-3 border-b border-white/5 last:border-0">
-                            <div className="flex items-center gap-3">
-                                <item.i className="w-4 h-4 text-[#10b981] opacity-40"/>
-                                <span className="text-[13px] font-bold text-white/40">{item.l}</span>
+                        <div key={i} className="flex justify-between items-center py-2 border-b border-white/5 last:border-0">
+                            <div className="flex items-center gap-2">
+                                <item.i className="w-3 h-3 text-[#10b981] opacity-30"/>
+                                <span className="text-[11px] font-bold text-white/30">{item.l}</span>
                             </div>
-                            <span className="font-mono text-sm font-black text-[#10b981]">{item.v}</span>
+                            <span className="font-mono text-[10px] font-black text-[#10b981]">{item.v}</span>
                         </div>
                     ))}
                 </div>
               </div>
 
-              <div className="p-2">
-                <h4 className="text-[11px] font-black text-white/30 uppercase tracking-[0.3em] mb-6 px-4 font-mono">Hızlı Analiz</h4>
-                <div className="space-y-3">
+              <div className="p-1">
+                <h4 className="text-[9px] font-black text-white/20 uppercase tracking-[0.2em] mb-3 px-2 font-mono">Önerilenler</h4>
+                <div className="space-y-2">
                   {topics.map((t:string,i:number)=>(
-                    <div key={i} onClick={()=>{setAnalysisText(t);handleAnalyze(t);window.scrollTo({top:0,behavior:'smooth'})}} className="group flex items-center justify-between p-5 bg-white/[0.01] border border-white/5 rounded-[1.5rem] cursor-pointer hover:bg-white/[0.02] hover:border-[#10b981]/40 transition-all duration-300">
-                        <div className="flex items-center gap-4">
-                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-[#050a06] text-[12px] font-black shadow-lg ${['bg-[#10b981]','bg-white/40','bg-white/20'][i%3]}`}>
+                    <div key={i} onClick={()=>{setAnalysisText(t);handleAnalyze(t);window.scrollTo({top:0,behavior:'smooth'})}} className="group flex items-center justify-between p-3.5 bg-white/[0.01] border border-white/5 rounded-xl cursor-pointer hover:bg-white/[0.02] hover:border-[#10b981]/40 transition-all duration-300">
+                        <div className="flex items-center gap-3">
+                            <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-[#050a06] text-[9px] font-black shadow-lg ${['bg-[#10b981]','bg-white/40','bg-white/20'][i%3]}`}>
                                 {t.slice(0,2).toUpperCase()}
                             </div>
-                            <span className="font-bold text-white/60 group-hover:text-white transition-colors">{t}</span>
+                            <span className="font-bold text-white/40 text-[12px] group-hover:text-white transition-colors">{t}</span>
                         </div>
-                        <ChevronDown className="w-4 h-4 text-white/20 -rotate-90 group-hover:text-[#10b981] transition-all"/>
+                        <ChevronDown className="w-3 h-3 text-white/20 -rotate-90 group-hover:text-[#10b981] transition-all"/>
                     </div>
                   ))}
                 </div>

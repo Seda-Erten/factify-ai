@@ -3,133 +3,89 @@
 @tailwind utilities;
 
 /* ================================================
-   FactCheck — The Editorial Standard (V5)
+   FactCheck — Emerald Noir Design System (V6.0)
    ================================================ */
 
 :root {
-    /* Radiant Executive Palette (V5.6) */
-    --bg-paper: 45 30% 98%;            /* Warm Paper (#FAF9F6) */
-    --bg-secondary: 45 20% 96%;        /* Lighter Cream */
+    /* Emerald Noir Palette */
+    --noir-bg: #050a06;
+    --emerald-primary: #10b981;
+    --emerald-dark: #064e3b;
+    --emerald-glow: rgba(16, 185, 129, 0.4);
     
-    --text-ink: 222 47% 7%;            /* Deep Ink Black (#09090B) */
-    --text-slate: 215 25% 20%;         /* Darker Slate for readability */
-    --text-muted: 215 16% 35%;         /* Increased Contrast for secondary text */
+    --text-primary: #ffffff;
+    --text-secondary: rgba(255, 255, 255, 0.6);
+    --text-muted: rgba(255, 255, 255, 0.2);
     
-    --brand-gold: 38 95% 45%;         /* Radiant Gold (#D97706) - Richer & Clearer */
-    --brand-crimson: 0 72% 40%;        /* Deep Red */
-    --brand-forest: 151 55% 12%;       /* Deepest Emerald */
-    
-    --border-fine: 215 20% 90%;        /* Very Fine Border - Slate-100 */
-    
-    --radius-none: 0px;
-    --radius-sm: 4px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
-
-    /* Shadow tokens - Natural & Subtle */
-    --shadow-editorial: 0 2px 4px rgba(0,0,0,0.02), 0 10px 20px rgba(0,0,0,0.03);
+    --border-subtle: rgba(255, 255, 255, 0.05);
+    --border-emerald: rgba(16, 185, 129, 0.2);
 }
 
 @layer base {
     * { 
-        @apply border-slate-100; 
+        @apply border-white/5; 
     }
     
     body {
-        @apply bg-white text-[#09090B] antialiased selection:bg-[#D97706]/20;
+        @apply bg-[#050a06] text-white antialiased selection:bg-[#10b981]/30;
         font-family: var(--font-body), sans-serif;
     }
 
     h1, h2, h3, h4, h5, h6 {
         font-family: var(--font-serif), serif;
-        @apply tracking-tighter text-[#09090B] font-bold;
+        @apply tracking-tighter text-white font-bold;
     }
 }
 
 @layer components {
-    .editorial-card {
-        @apply bg-white border border-slate-100 shadow-sm transition-all duration-300;
+    .noir-card {
+        @apply bg-white/[0.01] border border-white/5 backdrop-blur-3xl shadow-2xl transition-all duration-500;
     }
     
-    .editorial-card:hover {
-        @apply border-slate-200 shadow-md;
+    .noir-card:hover {
+        @apply border-[#10b981]/20;
     }
 
     .data-mono {
         font-family: 'JetBrains Mono', monospace;
     }
 
-    .btn-editorial {
-        @apply inline-flex items-center justify-center px-8 py-4 bg-[#09090B] text-white font-bold text-sm tracking-widest uppercase transition-all duration-300 active:scale-95 hover:bg-[#D97706];
+    .btn-emerald {
+        @apply inline-flex items-center justify-center px-10 py-4 bg-[#10b981] text-[#050a06] font-black text-xs tracking-[0.3em] uppercase transition-all duration-300 active:scale-95 hover:bg-[#34d399] shadow-[0_0_20px_rgba(16,185,129,0.2)];
     }
     
-    .btn-outline-editorial {
-        @apply inline-flex items-center justify-center px-8 py-4 border-2 border-[#09090B] text-[#09090B] font-bold text-sm tracking-widest uppercase transition-all duration-300 active:scale-95 hover:bg-[#D97706] hover:text-white;
+    .btn-outline-emerald {
+        @apply inline-flex items-center justify-center px-10 py-4 border border-[#10b981]/40 text-[#10b981] font-black text-xs tracking-[0.3em] uppercase transition-all duration-300 active:scale-95 hover:bg-[#10b981]/10;
     }
 }
 
-/* Character Additions: Functional Utilities */
-.fine-grid {
+/* Character Additions: Tactical Grid */
+.tactical-grid {
     background-size: 40px 40px;
     background-image: 
-        linear-gradient(to right, #F1F5F9 1px, transparent 1px),
-        linear-gradient(to bottom, #F1F5F9 1px, transparent 1px);
+        linear-gradient(to right, rgba(16, 185, 129, 0.02) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(16, 185, 129, 0.02) 1px, transparent 1px);
 }
 
-/* Animations - Minimalist */
-@keyframes fade-in {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: translateY(0); }
+/* Custom Scrollbar - Emerald Noir */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: #050a06; }
+::-webkit-scrollbar-thumb { background: rgba(16, 185, 129, 0.1); }
+::-webkit-scrollbar-thumb:hover { background: rgba(16, 185, 129, 0.3); }
+
+/* Custom Selection */
+::selection {
+  background: rgba(16, 185, 129, 0.3);
+  color: #fff;
 }
 
-.animate-editorial-entry {
-    animation: fade-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+/* No Scrollbar Utility */
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
 }
-
-/* Floating news card orbit animations */
-@keyframes float-card-1 {
-    0%   { transform: translate(0px,    0px)    rotate(-1deg); }
-    25%  { transform: translate(10px,  -18px)   rotate(1deg); }
-    50%  { transform: translate(4px,   -30px)   rotate(-0.5deg); }
-    75%  { transform: translate(-8px,  -14px)   rotate(0.8deg); }
-    100% { transform: translate(0px,    0px)    rotate(-1deg); }
-}
-@keyframes float-card-2 {
-    0%   { transform: translate(0px,   0px)   rotate(1deg); }
-    30%  { transform: translate(-12px, 15px)  rotate(-1.5deg); }
-    60%  { transform: translate(-6px,  26px)  rotate(1deg); }
-    100% { transform: translate(0px,   0px)   rotate(1deg); }
-}
-@keyframes float-card-3 {
-    0%   { transform: translate(0px,  0px)  rotate(0.5deg); }
-    40%  { transform: translate(14px, 12px) rotate(-1deg); }
-    70%  { transform: translate(8px, -10px) rotate(1.2deg); }
-    100% { transform: translate(0px,  0px)  rotate(0.5deg); }
-}
-@keyframes float-card-4 {
-    0%   { transform: translate(0px,  0px)   rotate(-0.8deg); }
-    35%  { transform: translate(-10px,-20px) rotate(1deg); }
-    65%  { transform: translate(6px,  -8px)  rotate(-0.5deg); }
-    100% { transform: translate(0px,  0px)   rotate(-0.8deg); }
-}
-@keyframes scan-line {
-    0%   { transform: translateY(0%); opacity: 0.6; }
-    100% { transform: translateY(100%); opacity: 0; }
-}
-@keyframes blink-cursor {
-    0%, 100% { opacity: 1; }
-    50%       { opacity: 0; }
-}
-
-.animate-float-1 { animation: float-card-1 8s  ease-in-out infinite; }
-.animate-float-2 { animation: float-card-2 11s ease-in-out infinite; }
-.animate-float-3 { animation: float-card-3 9s  ease-in-out infinite; }
-.animate-float-4 { animation: float-card-4 13s ease-in-out infinite; }
-.animate-scan    { animation: scan-line 2.4s linear infinite; }
-.animate-blink   { animation: blink-cursor 1s step-end infinite; }
-
-/* Custom Scrollbar - Editorial Minimalist */
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: white; }
-::-webkit-scrollbar-thumb { background: #E2E8F0; }
-::-webkit-scrollbar-thumb:hover { background: #CBD5E1; }

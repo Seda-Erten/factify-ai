@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Shield, X, Mail, Lock, User, ArrowRight } from 'lucide-react'
+import { Shield, X, Mail, Lock, User, ArrowRight, Fingerprint, Activity } from 'lucide-react'
 import { supabase } from '../utils/supabase'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -65,7 +65,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="absolute inset-0 bg-[#09090B]/80 backdrop-blur-md"
+                className="absolute inset-0 bg-[#050a06]/80 backdrop-blur-xl"
                 onClick={onClose}
             />
             
@@ -73,55 +73,49 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 initial={{ scale: 0.95, opacity: 0, y: 20 }}
                 animate={{ scale: 1, opacity: 1, y: 0 }}
                 exit={{ scale: 0.95, opacity: 0, y: 20 }}
-                className="relative w-full max-w-[480px] bg-white border border-slate-200 shadow-2xl overflow-hidden"
+                className="relative w-full max-w-[480px] bg-[#080c08] border border-white/10 shadow-[0_40px_100px_rgba(0,0,0,0.8)] rounded-[2.5rem] overflow-hidden backdrop-blur-3xl"
             >
                 {/* Header Section */}
-                <div className="relative p-12 bg-slate-50 border-b border-slate-100 text-center">
+                <div className="relative p-12 bg-white/[0.02] border-b border-white/5 text-center">
                     <button 
                         onClick={onClose}
-                        className="absolute top-6 right-6 p-2 text-slate-300 hover:text-black transition-colors"
+                        className="absolute top-8 right-8 p-2 text-white/20 hover:text-[#10b981] transition-all"
                     >
-                        <X className="w-5 h-5" />
+                        <X className="w-6 h-6" />
                     </button>
                     
-                    <div className="inline-flex p-4 bg-white border border-slate-200 rounded-sm mb-6 shadow-sm">
-                        <Shield className="w-8 h-8 text-[#09090B]" />
+                    <div className="inline-flex p-5 bg-[#10b981]/10 border border-[#10b981]/20 rounded-2xl mb-6 shadow-[0_0_20px_rgba(16,185,129,0.1)]">
+                        <Shield className="w-10 h-10 text-[#10b981]" />
                     </div>
-                    <h2 className="text-3xl font-bold font-serif text-[#09090B] mb-2">{t('auth_title')}</h2>
-                    <p className="text-slate-400 text-[10px] font-bold uppercase tracking-[0.2em] italic">{t('auth_subtitle')}</p>
+                    <h2 className="text-3xl font-black text-white mb-2 uppercase tracking-tight font-mono">{t('auth_title')}</h2>
+                    <p className="text-[#10b981] text-[10px] font-black uppercase tracking-[0.4em] italic font-mono opacity-60">{t('auth_subtitle')}</p>
                 </div>
 
                 {/* Tabs */}
-                <div className="flex border-b border-slate-100 bg-white">
-                    <button 
-                        onClick={() => setTab('login')}
-                        className={`flex-1 py-4 text-[10px] font-bold uppercase tracking-widest transition-all ${tab === 'login' ? 'text-[#D97706] border-b-2 border-[#D97706]' : 'text-slate-400 hover:text-slate-600'}`}
-                    >
-                        {t('auth_login_tab')}
-                    </button>
-                    <button 
-                        onClick={() => setTab('register')}
-                        className={`flex-1 py-4 text-[10px] font-bold uppercase tracking-widest transition-all ${tab === 'register' ? 'text-[#D97706] border-b-2 border-[#D97706]' : 'text-slate-400 hover:text-slate-600'}`}
-                    >
-                        {t('auth_register_tab')}
-                    </button>
-                    <button 
-                        onClick={() => setTab('forgot')}
-                        className={`flex-1 py-4 text-[10px] font-bold uppercase tracking-widest transition-all ${tab === 'forgot' ? 'text-[#D97706] border-b-2 border-[#D97706]' : 'text-slate-400 hover:text-slate-600'}`}
-                    >
-                        {t('auth_forgot_tab')}
-                    </button>
+                <div className="flex border-b border-white/5 bg-transparent">
+                    {(['login', 'register', 'forgot'] as const).map((tId) => (
+                        <button 
+                            key={tId}
+                            onClick={() => setTab(tId)}
+                            className={`flex-1 py-5 text-[9px] font-black uppercase tracking-[0.3em] transition-all font-mono
+                                ${tab === tId 
+                                    ? 'text-[#10b981] border-b-2 border-[#10b981] bg-white/[0.02]' 
+                                    : 'text-white/20 hover:text-white/40'}`}
+                        >
+                            {tId === 'login' ? 'Giriş_Yap' : tId === 'register' ? 'Kayıt_Ol' : 'Şifremi_Unuttum'}
+                        </button>
+                    ))}
                 </div>
 
                 {/* Form Section */}
-                <form onSubmit={handleAuth} className="p-12 space-y-6">
+                <form onSubmit={handleAuth} className="p-12 space-y-8">
                     {error && (
                         <motion.div 
                             initial={{ opacity: 0, x: -10 }}
                             animate={{ opacity: 1, x: 0 }}
-                            className="p-4 bg-red-50 border-l-4 border-red-600 text-red-700 text-[10px] font-bold uppercase"
+                            className="p-5 bg-rose-500/10 border border-rose-500/20 text-rose-500 text-[9px] font-black uppercase tracking-widest font-mono"
                         >
-                            Hata: {error}
+                            [SYSTEM_ERROR]: {error}
                         </motion.div>
                     )}
                     
@@ -129,23 +123,23 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                         <motion.div 
                             initial={{ opacity: 0, x: -10 }}
                             animate={{ opacity: 1, x: 0 }}
-                            className="p-4 bg-emerald-50 border-l-4 border-emerald-600 text-emerald-700 text-[10px] font-bold uppercase"
+                            className="p-5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[9px] font-black uppercase tracking-widest font-mono"
                         >
-                            {success}
+                            [SUCCESS]: {success}
                         </motion.div>
                     )}
 
-                    <div className="space-y-4">
+                    <div className="space-y-6">
                         {tab === 'register' && (
-                            <div>
-                                <label className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 block">{t('auth_full_name')}</label>
+                            <div className="space-y-2">
+                                <label className="text-[9px] font-black text-white/30 uppercase tracking-widest font-mono ml-4">Analist_İsim</label>
                                 <div className="relative">
-                                    <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                                    <User className="absolute left-6 top-1/2 -translate-y-1/2 w-4 h-4 text-white/10" />
                                     <input 
                                         type="text" 
                                         required
-                                        className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-200 focus:border-[#D97706] outline-none text-sm font-bold transition-all"
-                                        placeholder="Ad Soyad"
+                                        className="w-full pl-14 pr-6 py-5 bg-white/5 border border-white/5 rounded-2xl text-white outline-none focus:border-[#10b981]/40 focus:bg-white/10 transition-all text-sm font-black font-mono placeholder:text-white/10"
+                                        placeholder="AD SOYAD"
                                         value={fullName}
                                         onChange={e => setFullName(e.target.value)}
                                     />
@@ -153,15 +147,15 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                             </div>
                         )}
                         
-                        <div>
-                            <label className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 block">{t('auth_email')}</label>
+                        <div className="space-y-2">
+                            <label className="text-[9px] font-black text-white/30 uppercase tracking-widest font-mono ml-4">Analist_Email</label>
                             <div className="relative">
-                                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                                <Mail className="absolute left-6 top-1/2 -translate-y-1/2 w-4 h-4 text-white/10" />
                                 <input 
                                     type="email" 
                                     required
-                                    className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-200 focus:border-[#D97706] outline-none text-sm font-bold transition-all"
-                                    placeholder="ornek@haber.com"
+                                    className="w-full pl-14 pr-6 py-5 bg-white/5 border border-white/5 rounded-2xl text-white outline-none focus:border-[#10b981]/40 focus:bg-white/10 transition-all text-sm font-black font-mono placeholder:text-white/10"
+                                    placeholder="user@factcheck.ai"
                                     value={email}
                                     onChange={e => setEmail(e.target.value)}
                                 />
@@ -169,14 +163,14 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                         </div>
 
                         {tab !== 'forgot' && (
-                            <div>
-                                <label className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 block">{t('auth_password')}</label>
+                            <div className="space-y-2">
+                                <label className="text-[9px] font-black text-white/30 uppercase tracking-widest font-mono ml-4">Hash_Key</label>
                                 <div className="relative">
-                                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                                    <Lock className="absolute left-6 top-1/2 -translate-y-1/2 w-4 h-4 text-white/10" />
                                     <input 
                                         type="password" 
                                         required
-                                        className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-200 focus:border-[#D97706] outline-none text-sm font-bold transition-all"
+                                        className="w-full pl-14 pr-6 py-5 bg-white/5 border border-white/5 rounded-2xl text-white outline-none focus:border-[#10b981]/40 focus:bg-white/10 transition-all text-sm font-black font-mono placeholder:text-white/10"
                                         placeholder="••••••••"
                                         value={password}
                                         onChange={e => setPassword(e.target.value)}
@@ -189,21 +183,25 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     <button 
                         type="submit"
                         disabled={loading}
-                        className="w-full py-5 bg-[#09090B] hover:bg-[#D97706] disabled:opacity-50 text-white text-[11px] font-bold tracking-[0.4em] uppercase transition-all shadow-lg flex items-center justify-center gap-3"
+                        className="w-full mt-6 py-6 bg-[#10b981] hover:bg-[#34d399] disabled:opacity-50 text-[#050a06] text-xs font-black tracking-[0.5em] uppercase transition-all shadow-[0_0_30px_rgba(16,185,129,0.2)] rounded-2xl flex items-center justify-center gap-3 font-mono"
                     >
-                        {loading ? 'İşleniyor...' : (
+                        {loading ? 'ESTABLISHING_CONNECTION...' : (
                             <>
-                                {tab === 'login' ? t('auth_submit_login') : tab === 'register' ? t('auth_submit_register') : 'Sıfırlama Linki Gönder'}
-                                <ArrowRight className="w-4 h-4" />
+                                {tab === 'login' ? 'SİSTEME_BAĞLAN' : tab === 'register' ? 'KAYDI_BAŞLAT' : 'LİNK_GÖNDER'}
+                                <ArrowRight className="w-5 h-5" />
                             </>
                         )}
                     </button>
                     
                     {tab === 'login' && (
-                        <p className="text-center text-[9px] text-slate-400 font-bold uppercase tracking-widest">
-                            Henüz hesabınız yok mu? 
-                            <button type="button" onClick={() => setTab('register')} className="ml-2 text-[#D97706] hover:underline">Kaydolun</button>
-                        </p>
+                        <div className="flex items-center justify-center gap-4 pt-4">
+                            <div className="h-px w-6 bg-white/5" />
+                            <p className="text-center text-[9px] text-white/20 font-black uppercase tracking-widest font-mono">
+                                HENÜZ_KAYITLI_DEĞİLSENİZ:
+                                <button type="button" onClick={() => setTab('register')} className="ml-2 text-[#10b981] hover:underline transition-all underline-offset-4">KAYDOLUN_>></button>
+                            </p>
+                            <div className="h-px w-6 bg-white/5" />
+                        </div>
                     )}
                 </form>
             </motion.div>

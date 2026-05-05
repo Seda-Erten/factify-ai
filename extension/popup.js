@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
     chrome.runtime.sendMessage({ action: 'getSelectedText' }, (response) => {
         if (response?.text) {
             textInput.value = response.text
-            statusBox.innerHTML = '✅ Seçili metin alındı! <strong>Analiz Et</strong> ile devam edin.'
+            statusBox.innerHTML = '> SEÇİLİ_VERİ_ALINDI // <strong>Sorguyu Başlat</strong> ile devam edin.'
         }
     })
 
@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
     analyzeBtn.addEventListener('click', () => {
         const text = textInput.value.trim()
         if (!text) {
-            statusBox.innerHTML = '⚠️ Lütfen bir metin girin veya <strong>Sayfadaki İçeriği Al</strong> butonunu kullanın.'
+            statusBox.innerHTML = '> HATA: METİN_BULUNAMADI // Lütfen bir iddia girin.'
             return
         }
 
@@ -36,14 +36,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // "Sayfadaki İçeriği Al" butonuna tıkla
     grabBtn.addEventListener('click', () => {
-        statusBox.innerHTML = '⏳ Sayfa içeriği alınıyor...'
+        statusBox.innerHTML = '> İŞLEM: VERİ_AYIKLANIYOR...'
 
         chrome.runtime.sendMessage({ action: 'getPageContent' }, (response) => {
             if (response?.text) {
                 textInput.value = response.text
-                statusBox.innerHTML = `✅ İçerik alındı: <strong>${response.title || 'Bilinmeyen sayfa'}</strong>`
+                statusBox.innerHTML = `> BAŞARILI: VERİ_PAKETİ_YAKALANDI // <strong>${response.title || 'Bilinmeyen sayfa'}</strong>`
             } else {
-                statusBox.innerHTML = '❌ Sayfa içeriği alınamadı. Metni manuel yapıştırabilirsiniz.'
+                statusBox.innerHTML = '> HATA: SAYFA_ERİŞİMİ_REDDEDİLDİ // Manuel giriş yapın.'
             }
         })
     })

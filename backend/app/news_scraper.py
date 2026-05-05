@@ -5,8 +5,13 @@ Bu dosya, sistemin "yakıt ikmal birimi"dir.
 Neden Var?: Yapay zekanın doğrulama yapabilmesi için elinde bir veri havuzu olmalıdır. Bu dosya, haber ajanslarından (Hürriyet, TRT vb.) RSS kanalları üzerinden sürekli taze haber çeker.
 Nereyle Bağlantılı?: app/embedding.py (haberleri kategorize etmek için kullanır) ve app/db.py (haberleri veritabanına kaydeder).
 """
-import feedparser
+import sys
 import os
+
+# Import yollarını düzelt (ModuleNotFoundError hatasını önler)
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import feedparser
 from datetime import datetime
 import hashlib
 import re
@@ -119,10 +124,44 @@ def extract_entry_content(entry):
     return clean_html(content)
 
 
-def extract_image_url(entry):
-    """RSS içindeki görsel linkini bulur (Haber kartlarında gösterilmek üzere)."""
+def extract_image_url(entry, entry_link=None):
+    """
+    RSS içinde görsel bulamazsa doğrudan haberin linkine gidip 
+    OpenGraph (og:image) etiketinden orijinal görseli çeker.
+    """
+    # 1. RSS içindeki hazır alanları kontrol et
     if hasattr(entry, "media_content") and entry.media_content:
         return entry.media_content[0].get("url")
+    if hasattr(entry, "enclosures") and entry.enclosures:
+        for enc in entry.enclosures:
+            if enc.get("type", "").startswith("image/"):
+                return enc.get("href")
+
+    # 2. Eğer link varsa, haberin sitesine gidip "og:image" ara
+    if entry_link:
+        try:
+            import requests
+            # Bot gibi görünmemek için User-Agent ekliyoruz
+            headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'}
+            response = requests.get(entry_link, headers=headers, timeout=5)
+            if response.status_code == 200:
+                html_content = response.text
+                # OpenGraph image etiketini bul
+                og_match = re.search(r'<meta [^>]*property="og:image" [^>]*content="([^"]+)"', html_content)
+                if not og_match:
+                    og_match = re.search(r'<meta [^>]*content="([^"]+)" [^>]*property="og:image"', html_content)
+                
+                if og_match:
+                    return og_match.group(1)
+        except:
+            pass
+
+    # 3. Son çare: İçerik içindeki ilk img etiketi
+    raw_text = getattr(entry, "summary", "") + str(getattr(entry, "content", [{}])[0].get("value", ""))
+    img_match = re.search(r'<img [^>]*src="([^"]+)"', raw_text)
+    if img_match:
+        return img_match.group(1)
+
     return None
 
 
@@ -139,6 +178,10 @@ def save_news(source_id, title, content, published, url, category, image_url=Non
     if existing.data:
         return False
     
+    # Haber metnini vektöre çevir (Semantik arama için kritik!)
+    combined_text = f"{title} {content[:1000]}"
+    embedding = embedding_model.encode(combined_text, convert_to_numpy=True).tolist()
+    
     news_data = {
         "source_id": source_id,
         "title": title,
@@ -147,7 +190,8 @@ def save_news(source_id, title, content, published, url, category, image_url=Non
         "url": url,
         "category": category,
         "content_hash": content_hash,
-        "image_url": image_url
+        "image_url": image_url,
+        "content_embedding": embedding
     }
     
     try:
@@ -178,7 +222,7 @@ def fetch_news():
             published = datetime.now() # Varsayılan tarih
             category = get_category_from_entry(title, content, source.get("categories"))
             
-            save_news(source["id"], title, content, published, entry.get("link"), category, extract_image_url(entry))
+            save_news(source["id"], title, content, published, entry.get("link"), category, extract_image_url(entry, entry.get("link")))
 
 if __name__ == "__main__":
     fetch_news()
