@@ -198,7 +198,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                             <div className="h-px w-6 bg-white/5" />
                             <p className="text-center text-[9px] text-white/20 font-black uppercase tracking-widest font-mono">
                                 HENÜZ_KAYITLI_DEĞİLSENİZ:
-                                <button type="button" onClick={() => setTab('register')} className="ml-2 text-[#10b981] hover:underline transition-all underline-offset-4">KAYDOLUN_>></button>
+                                <button type="button" onClick={() => setTab('register')} className="ml-2 text-[#10b981] hover:underline transition-all underline-offset-4">KAYDOLUN_{">>"}</button>
                             </p>
                             <div className="h-px w-6 bg-white/5" />
                         </div>

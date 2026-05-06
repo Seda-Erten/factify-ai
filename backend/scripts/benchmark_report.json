@@ -1,0 +1,219 @@
+{
+  "timestamp": "2026-05-06T08:48:25.017375",
+  "summary": {
+    "accuracy": 66.67,
+    "macro_precision": 54.17,
+    "macro_recall": 66.67,
+    "macro_f1": 58.97,
+    "total_tests": 15,
+    "correct": 10,
+    "wrong": 5
+  },
+  "class_metrics": {
+    "DOĞRULANDI": {
+      "precision": 100.0,
+      "recall": 100.0,
+      "f1": 100.0,
+      "tp": 5,
+      "fp": 0,
+      "fn": 0
+    },
+    "YALANLANDI": {
+      "precision": 62.5,
+      "recall": 100.0,
+      "f1": 76.92,
+      "tp": 5,
+      "fp": 3,
+      "fn": 0
+    },
+    "ŞÜPHELİ": {
+      "precision": 0,
+      "recall": 0.0,
+      "f1": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 3
+    }
+  },
+  "difficulty_stats": {
+    "KOLAY": {
+      "count": 10,
+      "accuracy": 80.0
+    },
+    "ORTA": {
+      "count": 3,
+      "accuracy": 66.66666666666666
+    },
+    "ZOR": {
+      "count": 2,
+      "accuracy": 0.0
+    }
+  },
+  "results": [
+    {
+      "id": 1,
+      "text": "Türkiye'nin başkenti Ankara'dır",
+      "expected_verdict": "DOĞRULANDI",
+      "category": "Coğrafya",
+      "difficulty": "KOLAY",
+      "note": "Evrensel kabul görmüş gerçek",
+      "received_verdict": "DOĞRULANDI",
+      "confidence_score": 100.0,
+      "correct": true
+    },
+    {
+      "id": 2,
+      "text": "Türkiye 2023 yılında cumhuriyetinin 100. yılını kutladı",
+      "expected_verdict": "DOĞRULANDI",
+      "category": "Tarih",
+      "difficulty": "KOLAY",
+      "note": "Belgelenmiş tarihsel olay",
+      "received_verdict": "DOĞRULANDI",
+      "confidence_score": 100.0,
+      "correct": true
+    },
+    {
+      "id": 3,
+      "text": "İstanbul Türkiye'nin en kalabalık şehridir",
+      "expected_verdict": "DOĞRULANDI",
+      "category": "Demografi",
+      "difficulty": "KOLAY",
+      "note": "TÜİK verisiyle desteklenen gerçek",
+      "received_verdict": "DOĞRULANDI",
+      "confidence_score": 98.0,
+      "correct": true
+    },
+    {
+      "id": 4,
+      "text": "Türkiye NATO üyesidir",
+      "expected_verdict": "DOĞRULANDI",
+      "category": "Politika",
+      "difficulty": "KOLAY",
+      "note": "1952'den beri NATO üyesi",
+      "received_verdict": "DOĞRULANDI",
+      "confidence_score": 100.0,
+      "correct": true
+    },
+    {
+      "id": 5,
+      "text": "ChatGPT OpenAI tarafından geliştirilmiştir",
+      "expected_verdict": "DOĞRULANDI",
+      "category": "Teknoloji",
+      "difficulty": "KOLAY",
+      "note": "Kamuya açık bilgi",
+      "received_verdict": "DOĞRULANDI",
+      "confidence_score": 100.0,
+      "correct": true
+    },
+    {
+      "id": 6,
+      "text": "Elon Musk Türkiye Cumhurbaşkanı oldu",
+      "expected_verdict": "YALANLANDI",
+      "category": "Politika",
+      "difficulty": "KOLAY",
+      "note": "Tamamen asılsız iddia",
+      "received_verdict": "YALANLANDI",
+      "confidence_score": 0.0,
+      "correct": true
+    },
+    {
+      "id": 7,
+      "text": "Türkiye Avrupa Birliği'ne üye oldu",
+      "expected_verdict": "YALANLANDI",
+      "category": "Politika",
+      "difficulty": "ORTA",
+      "note": "Türkiye AB üyesi değil, aday ülke",
+      "received_verdict": "YALANLANDI",
+      "confidence_score": 0.0,
+      "correct": true
+    },
+    {
+      "id": 8,
+      "text": "İstanbul depremi 2024'te Richter 9.0 şiddetinde yaşandı",
+      "expected_verdict": "YALANLANDI",
+      "category": "Afet",
+      "difficulty": "ORTA",
+      "note": "Böyle bir deprem kayıtlarda yok",
+      "received_verdict": "YALANLANDI",
+      "confidence_score": 0.0,
+      "correct": true
+    },
+    {
+      "id": 9,
+      "text": "Türkiye dünyada en fazla petrol üreten ülkedir",
+      "expected_verdict": "YALANLANDI",
+      "category": "Ekonomi",
+      "difficulty": "KOLAY",
+      "note": "Suudi Arabistan ve Rusya listenin başında",
+      "received_verdict": "YALANLANDI",
+      "confidence_score": 0.0,
+      "correct": true
+    },
+    {
+      "id": 10,
+      "text": "Ay dünyadan büyüktür",
+      "expected_verdict": "YALANLANDI",
+      "category": "Bilim",
+      "difficulty": "KOLAY",
+      "note": "Temel astronomik bilgi",
+      "received_verdict": "YALANLANDI",
+      "confidence_score": 99.0,
+      "correct": true
+    },
+    {
+      "id": 11,
+      "text": "Sosyal medya şirketleri gizlice kullanıcıları dinliyor",
+      "expected_verdict": "ŞÜPHELİ",
+      "category": "Teknoloji",
+      "difficulty": "ZOR",
+      "note": "Kanıt belirsiz, resmi yalanlamalar mevcut",
+      "received_verdict": "YALANLANDI",
+      "confidence_score": 15.0,
+      "correct": false
+    },
+    {
+      "id": 12,
+      "text": "5G baz istasyonları sağlığa zararlıdır",
+      "expected_verdict": "ŞÜPHELİ",
+      "category": "Sağlık",
+      "difficulty": "ZOR",
+      "note": "WHO ve bilim dünyasında tartışmalı",
+      "received_verdict": "YALANLANDI",
+      "confidence_score": 97.0,
+      "correct": false
+    },
+    {
+      "id": 13,
+      "text": "Türkiye ekonomisi 2025'te yüzde 10 büyüdü",
+      "expected_verdict": "ŞÜPHELİ",
+      "category": "Ekonomi",
+      "difficulty": "ORTA",
+      "note": "Resmi rakam henüz netleşmemiş olabilir",
+      "received_verdict": "YALANLANDI",
+      "confidence_score": 5.0,
+      "correct": false
+    },
+    {
+      "id": 14,
+      "text": "Merhaba, nasılsın?",
+      "expected_verdict": "SOHBET",
+      "category": "Sohbet",
+      "difficulty": "KOLAY",
+      "note": "Sistem sohbet niyetini tanımalı",
+      "received_verdict": "ŞÜPHELİ",
+      "confidence_score": 0.0,
+      "correct": false
+    },
+    {
+      "id": 15,
+      "text": "Bugün hava nasıl olacak?",
+      "expected_verdict": "SOHBET",
+      "category": "Sohbet",
+      "difficulty": "KOLAY",
+      "note": "Doğrulama gerektirmeyen soru",
+      "received_verdict": "DOĞRULANDI",
+      "confidence_score": 98.0,
+      "correct": false
+    }
+  ]
+}

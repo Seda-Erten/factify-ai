@@ -10,8 +10,8 @@ load_dotenv()
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.deepinfra.com/v1/openai")
 LLM_API_KEY = os.getenv("LLM_API_KEY") or os.getenv("DEEPINFRA_API_KEY") or "your_deepinfra_key_here"
 
-MODEL_FLASH = "deepseek-ai/DeepSeek-V3"
-MODEL_PRO = "meta-llama/Llama-3.3-70B-Instruct"
+MODEL_FLASH = "deepseek-ai/DeepSeek-V4-Flash"
+MODEL_PRO = "deepseek-ai/DeepSeek-V4-Pro"
 
 llm_client = AsyncOpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY, timeout=45.0)
 
@@ -25,15 +25,26 @@ def clean_json_response(content: str) -> str:
 
 async def get_intent_and_search_query(text: str, current_date: str = "") -> dict:
     try:
-        prompt = f"""Bugün: {current_date}. Kullanıcı bir iddia girdi: "{text}"
-Görev: Bu iddiayı doğrulamak için Google'da aratılacak EN ETKİLİ ve KISA arama sorgusunu oluştur.
-KURALLAR:
-1. KONTEKSTİ KORU: "tanıtıldı", "test edildi", "açıklandı", "istifa etti" gibi eylem bildiren ana fiilleri mutlaka sorguda tut. Sadece isimleri (Örn: Türkiye füze) bırakma, eylemi de ekle (Örn: Türkiye yeni füze tanıtıldı).
-2. Uzun sayıları kelimeye çevir.
-3. Yanıt sadece şu JSON formatında olsun: {{"intent": "verify", "search_query": "..."}}"""
+        prompt = f"""Bugün: {current_date}. Kullanıcı şunu girdi: "{text}"
+
+Görev 1 - NİYET TESPİT: Aşağıdaki kurallara göre intent belirle:
+- "chat": Selamlama (Merhaba, Selam), gündelik soru (Hava nasıl, Nasılsın), genel konuşma, doğrulama gerektirmeyen her şey
+- "verify": Bir iddia, haber, bilgi veya olayın doğruluğu sorgulanıyorsa
+
+Görev 2 - SORGU OPTİMİZASYONU (sadece intent=verify ise):
+- "tanıtıldı", "test edildi", "açıklandı" gibi eylem fiillerini koru
+- Uzun sayıları kelimeye çevir
+- En fazla 5 kelime
+
+Örnekler:
+- "Merhaba nasılsın" → intent: "chat"
+- "Bugün hava nasıl" → intent: "chat"
+- "Erdoğan istifa etti" → intent: "verify"
+
+Sadece JSON: {{"intent": "chat veya verify", "search_query": "..."}}"""
         completion = await llm_client.chat.completions.create(
             model=MODEL_FLASH, messages=[{"role": "user", "content": prompt}],
-            temperature=0.0, max_tokens=100, response_format={"type": "json_object"}
+            temperature=0.0, max_tokens=120, response_format={"type": "json_object"}
         )
         return json.loads(clean_json_response(completion.choices[0].message.content))
     except: return {"intent": "verify", "search_query": text}
@@ -62,6 +73,15 @@ HİYERARŞİK KURALLAR (LATEST-FIRST):
 2. TARİHSEL ARKA PLAN: Daha eski tarihli benzer haberleri sadece "Geçmiş Bilgisi" veya "Benzer Vakalar" olarak belirt. Eski haberlerin, yeni haberin önüne geçmesine veya sonucu değiştirmesine izin verme.
 3. KARŞILAŞTIRMA: Eğer güncel haber ile eski haber arasında fark varsa, bunu "Geçmişte X olmuştu ancak bugün Y gerçekleşti" şeklinde net bir şekilde raporla.
 4. SUMMARY: İlk cümle her zaman EN YENİ bilgiyi içermeli.
+
+VERDICT KARARI KURALLARI:
+- "DOĞRULANDI": Güvenilir kaynaklarca açıkça doğrulanan, net kanıtı olan olgular.
+- "YALANLANDI": Güvenilir kaynaklarca açıkça çürütülen, kanıtı olmayan tamamen yanlış iddialar.
+- "ŞÜPHELİ": Aşağıdaki durumlarda MUTLAKA kullan:
+  * Bilim dünyasında veya uzmanlar arasında tartışmalı olan konular (5G, komplo teorileri vb.)
+  * Kesin rakam veya tarih doğrulanamıyorsa
+  * Kaynaklar birbiriyle çelişiyorsa
+  * İddia kısmen doğru kısmen yanlışsa
 
 Yanıt Formatı (Sadece JSON):
 {{

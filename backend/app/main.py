@@ -15,9 +15,15 @@ load_dotenv()
 
 app = FastAPI(title="FactCheck-AI Intelligence Suite")
 
+ALLOWED_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    os.getenv("FRONTEND_URL", "http://localhost:3000"),
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -156,37 +162,29 @@ async def track_interaction(request: dict):
         news_id = request.get("news_id")
         action = request.get("action")
         
-        print(f"--- INTERACTION DEBUG ---")
-        print(f"User: {user_id}, News: {news_id}, Action: {action}")
-
         if not user_id or not news_id:
-            print("ERROR: Missing user_id or news_id")
             return {"status": "error", "message": "Missing credentials"}
 
         # Toggle Logic
         existing = supabase.table("user_interactions").select("*").eq("user_id", user_id).eq("news_id", news_id).eq("action", action).execute()
         
         if existing.data:
-            print(f"Existing found, deleting... (Toggle OFF)")
-            res = supabase.table("user_interactions").delete().eq("user_id", user_id).eq("news_id", news_id).eq("action", action).execute()
-            print(f"Delete result: {res}")
+            supabase.table("user_interactions").delete().eq("user_id", user_id).eq("news_id", news_id).eq("action", action).execute()
             return {"status": "untracked"}
         else:
-            print(f"No existing, inserting... (Toggle ON)")
             if action in ["vote_trust", "vote_suspicious"]:
                 opposite = "vote_suspicious" if action == "vote_trust" else "vote_trust"
                 supabase.table("user_interactions").delete().eq("user_id", user_id).eq("news_id", news_id).eq("action", opposite).execute()
                 
-            res = supabase.table("user_interactions").insert({
+            supabase.table("user_interactions").insert({
                 "user_id": user_id,
                 "news_id": news_id,
                 "action": action,
                 "created_at": datetime.now().isoformat()
             }).execute()
-            print(f"Insert result: {res}")
             return {"status": "tracked"}
     except Exception as e:
-        print(f"CRITICAL INTERACTION ERROR: {e}")
+        print(f"Interaction Error: {e}")
 
 @app.get("/explore")
 async def get_explore_news(category: str = "SANA ÖZEL", search: str = None, user_id: str = None):
@@ -317,33 +315,50 @@ async def get_explore_news(category: str = "SANA ÖZEL", search: str = None, use
                 .order("published_at", desc=True).limit(10).execute()
             news_items = res.data or []
 
-        # ── VERİ ZENGİNLEŞTİRME ─────────────────────────────────────────
-        for item in news_items:
-            item["stats"] = {"like": 0, "vote_trust": 0, "vote_suspicious": 0}
-            item["user_interaction"] = {"like": False, "trust": False, "suspect": False}
-            item["verdict"] = (
-                "DOĞRULANDI" if hash(item.get("title", "")) % 3 == 0
-                else "ŞÜPHELİ" if hash(item.get("title", "")) % 3 == 1
-                else "YANILTICI"
-            )
+        # ── VERİ ZENGİNLEŞTİRME (N+1 SORUNU DÜZELTİLDİ) ──────────────
+        news_ids = [item["id"] for item in news_items if item.get("id")]
+        
+        # Tüm etkileşimleri TEK sorguda çek
+        all_interactions = []
+        user_interactions_map = {}
+        if news_ids:
             try:
                 inter_res = supabase.table("user_interactions") \
-                    .select("action").eq("news_id", item["id"]).execute()
-                for i in (inter_res.data or []):
-                    if i["action"] in item["stats"]:
-                        item["stats"][i["action"]] += 1
+                    .select("news_id, action, user_id") \
+                    .in_("news_id", news_ids).execute()
+                all_interactions = inter_res.data or []
+            except: pass
+        
+        # Gerçek verdict'leri fact_checks tablosundan TEK sorguda çek
+        verdict_map = {}
+        if news_ids:
+            try:
+                fc_res = supabase.table("fact_checks") \
+                    .select("news_id, verdict") \
+                    .in_("news_id", news_ids) \
+                    .not_.is_("verdict", "null").execute()
+                for fc in (fc_res.data or []):
+                    if fc.get("news_id") and fc.get("verdict"):
+                        verdict_map[fc["news_id"]] = fc["verdict"]
+            except: pass
 
-                if user_id and user_id not in ("undefined", "null", ""):
-                    u_res = supabase.table("user_interactions") \
-                        .select("action") \
-                        .eq("news_id", item["id"]) \
-                        .eq("user_id", user_id).execute()
-                    for ui in (u_res.data or []):
-                        if ui["action"] == "like":           item["user_interaction"]["like"] = True
-                        if ui["action"] == "vote_trust":     item["user_interaction"]["trust"] = True
-                        if ui["action"] == "vote_suspicious": item["user_interaction"]["suspect"] = True
-            except:
-                pass
+        for item in news_items:
+            item_id = item.get("id")
+            item["stats"] = {"like": 0, "vote_trust": 0, "vote_suspicious": 0}
+            item["user_interaction"] = {"like": False, "trust": False, "suspect": False}
+            
+            # Gerçek verdict: fact_checks'te varsa onu kullan, yoksa "DOĞRULANMADI"
+            item["verdict"] = verdict_map.get(item_id, "DOĞRULANMADI")
+
+            # Önceden çekilen etkileşimlerden bu habere ait olanları filtrele
+            item_interactions = [i for i in all_interactions if i.get("news_id") == item_id]
+            for i in item_interactions:
+                if i["action"] in item["stats"]:
+                    item["stats"][i["action"]] += 1
+                if user_id and user_id not in ("undefined", "null", "") and i.get("user_id") == user_id:
+                    if i["action"] == "like":            item["user_interaction"]["like"] = True
+                    if i["action"] == "vote_trust":      item["user_interaction"]["trust"] = True
+                    if i["action"] == "vote_suspicious":  item["user_interaction"]["suspect"] = True
 
         # ── KAYNAK BİLGİSİ EKLE ──────────────────────────────────────────
         try:
@@ -386,9 +401,6 @@ async def get_user_interactions_by_type(user_id: str, action_type: str):
         print(f"Interaction Fetch Error: {e}")
         return []
 
-    except Exception as e: 
-        print(f"Explore Error: {e}")
-        return []
 
 @app.get("/profile/{user_id}")
 async def get_profile(user_id: str):
@@ -407,15 +419,26 @@ async def get_global_stats():
         checks = supabase.table("fact_checks").select("id", count="exact").execute()
         users = supabase.table("profiles").select("id", count="exact").execute()
         news = supabase.table("news").select("id", count="exact").execute()
+        
+        # Gerçek doğruluk oranı: DOĞRULANDI olan kayıtların yüzdesi
+        accuracy_rate = 0.0
+        try:
+            all_checks = supabase.table("fact_checks").select("verdict").execute()
+            if all_checks.data:
+                total = len(all_checks.data)
+                confirmed = sum(1 for c in all_checks.data if c.get("verdict") == "DOĞRULANDI")
+                accuracy_rate = round((confirmed / total) * 100, 1) if total > 0 else 0.0
+        except: pass
+
         return {
             "totalVerifications": checks.count or 0,
             "totalUsers": users.count or 0,
             "totalNews": news.count or 0,
-            "accuracyRate": 98.4,
+            "accuracyRate": accuracy_rate,
             "avgSpeed": 0.42
         }
     except:
-        return {"totalVerifications": 0, "totalUsers": 0, "totalNews": 0, "accuracyRate": 98.4, "avgSpeed": 0.42}
+        return {"totalVerifications": 0, "totalUsers": 0, "totalNews": 0, "accuracyRate": 0.0, "avgSpeed": 0.42}
 
 @app.get("/")
 async def root():
