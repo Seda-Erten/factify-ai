@@ -1,17 +1,32 @@
 'use client'
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Database, Cpu, Share2, Globe, ShieldCheck } from 'lucide-react'
-
-const sources = [
-    { name: 'BBC World', status: 'AKTİF', color: 'bg-emerald-500' },
-    { name: 'Reuters', status: 'SENKRON', color: 'bg-emerald-400' },
-    { name: 'Anadolu Ajansı', status: 'GÜVENLİ', color: 'bg-emerald-600' },
-    { name: 'Associated Press', status: 'AKTİF', color: 'bg-emerald-500' },
-    { name: 'TRT Haber', status: 'DOĞRULANDI', color: 'bg-emerald-300' },
-    { name: 'Hürriyet', status: 'AKIŞTA', color: 'bg-emerald-700' }
-]
+import { getGlobalStats, getSources } from '../utils/supabase-helpers'
 
 export default function SourcesShowcase() {
+    const [stats, setStats] = useState<any>(null)
+    const [activeSources, setActiveSources] = useState<any[]>([])
+    const [loading, setLoading] = useState(true)
+
+    useEffect(() => {
+        async function fetchData() {
+            try {
+                const [s, src] = await Promise.all([
+                    getGlobalStats(),
+                    getSources()
+                ])
+                setStats(s)
+                setActiveSources(src.slice(0, 6)) // Show first 6 sources
+            } catch (err) {
+                console.error('SourcesShowcase fetchData error:', err)
+            } finally {
+                setLoading(false)
+            }
+        }
+        fetchData()
+    }, [])
+
     return (
         <section className="relative py-20 z-10 bg-[#050a06] border-t border-white/5 overflow-hidden">
             {/* Tactical Grid Overlay */}
@@ -35,28 +50,36 @@ export default function SourcesShowcase() {
                     </div>
                     <div className="flex gap-16 font-mono">
                         <div className="flex flex-col">
-                            <span className="text-2xl font-black text-white mb-2 shadow-[0_0_20px_rgba(255,255,255,0.05)]">2.4M</span>
+                            <span className="text-2xl font-black text-white mb-2 shadow-[0_0_20px_rgba(255,255,255,0.05)]">
+                                {stats ? (stats.totalNews > 1000 ? (stats.totalNews / 1000).toFixed(1) + 'K' : stats.totalNews) : '...'}
+                            </span>
                             <span className="text-[10px] font-bold text-white/20 uppercase tracking-widest">HABER_VERİSİ</span>
                         </div>
                         <div className="flex flex-col">
-                            <span className="text-2xl font-black text-[#10b981] mb-2 shadow-[0_0_20px_rgba(16,185,129,0.1)]">12</span>
-                            <span className="text-[10px] font-bold text-white/20 uppercase tracking-widest">AKTİF_KANAL</span>
+                            <span className="text-2xl font-black text-[#10b981] mb-2 shadow-[0_0_20px_rgba(16,185,129,0.1)]">
+                                {stats ? stats.totalSources : '...'}
+                            </span>
+                            <span className="text-[10px] font-bold text-white/20 uppercase tracking-widest">AKTİF_KAYNAK</span>
                         </div>
                     </div>
                 </div>
 
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-px bg-white/5 border border-white/5 rounded-3xl overflow-hidden backdrop-blur-3xl shadow-2xl">
-                    {sources.map((source, idx) => (
+                    {loading ? (
+                        Array.from({ length: 6 }).map((_, i) => (
+                            <div key={i} className="bg-white/[0.01] p-12 animate-pulse border-r border-white/5" />
+                        ))
+                    ) : activeSources.map((source, idx) => (
                         <motion.div 
-                            key={source.name}
+                            key={source.id}
                             initial={{ opacity: 0 }}
                             whileInView={{ opacity: 1 }}
                             transition={{ delay: idx * 0.05 }}
                             className="bg-white/[0.01] p-6 flex flex-col items-center justify-center text-center group cursor-pointer hover:bg-white/[0.03] transition-all duration-500 border-r border-white/5 last:border-0"
                         >
-                            <div className={`w-3 h-3 rounded-full ${source.color} mb-6 shadow-[0_0_10px_#10b981] group-hover:scale-150 transition-transform`} />
+                            <div className="w-3 h-3 rounded-full bg-emerald-500 mb-6 shadow-[0_0_10px_#10b981] group-hover:scale-150 transition-transform" />
                             <h4 className="text-white/60 text-[11px] font-black uppercase tracking-widest mb-3 group-hover:text-[#10b981] transition-colors">{source.name}</h4>
-                            <span className="text-[9px] font-bold font-mono text-white/20 uppercase tracking-widest">{source.status}</span>
+                            <span className="text-[9px] font-bold font-mono text-white/20 uppercase tracking-widest">AKTİF</span>
                         </motion.div>
                     ))}
                 </div>

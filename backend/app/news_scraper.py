@@ -211,10 +211,10 @@ def fetch_news():
     if not sources_result.data: return
     
     for source in sources_result.data:
-        print(f"Tarandıyor: {source['name']}")
+        print(f"Taranıyor: {source['name']}")
         feed = feedparser.parse(source['rss_url'])
         
-        for entry in feed.entries[:20]: # Kaynak başına son 20 haber
+        for entry in feed.entries[:50]: # Kaynak başına son 20 haber
             title = entry.get("title", "").strip()
             content = extract_entry_content(entry)
             if not title or not content: continue

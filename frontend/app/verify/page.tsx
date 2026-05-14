@@ -8,6 +8,7 @@ import { Search, Loader2, Share2, Link as LinkIcon, Bookmark, MoreHorizontal, Ch
 import { verifyClaim } from '../api-client'
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '../../contexts/AuthContext'
+import { getGlobalStats } from '../../utils/supabase-helpers'
 
 const KNOWN_SOURCES: Record<string,string> = {
   'hürriyet':'hurriyet.com.tr','hurriyet':'hurriyet.com.tr','anadolu ajansı':'aa.com.tr','anadolu ajansi':'aa.com.tr','aa':'aa.com.tr',
@@ -54,6 +55,7 @@ export default function VerifyPage() {
   const [logMessages, setLogMessages] = useState<string[]>([])
   const [activeTab, setActiveTab] = useState<'all' | 'db' | 'live'>('all')
   const [sourcesChecked, setSourcesChecked] = useState(0)
+  const [stats, setStats] = useState<any>(null)
   const autoTriggered = useRef(false)
 
   const STAGES = [
@@ -66,6 +68,12 @@ export default function VerifyPage() {
 
   useEffect(() => {
     setMounted(true)
+    async function fetchStats() {
+      const s = await getGlobalStats()
+      if (s) setStats(s)
+    }
+    fetchStats()
+    
     const t = searchParams.get('text')
     if (t && !autoTriggered.current) {
       setAnalysisText(decodeURIComponent(t))
@@ -84,8 +92,8 @@ export default function VerifyPage() {
     
     const srcIv = setInterval(() => {
       setSourcesChecked((prev: number) => {
-        if (prev >= 5000) return 5000
-        return prev + Math.floor(Math.random() * 150) + 50
+        if (prev >= 12400) return 12400
+        return prev + Math.floor(Math.random() * 250) + 100
       })
     }, 150)
 
@@ -95,15 +103,14 @@ export default function VerifyPage() {
       s++
       if (s < STAGES.length) setActiveStage(s)
       else clearInterval(stageIv)
-    }, 2000)
+    }, 1800)
 
     const MOCK_LOGS = [
-      "> FactCheck-AI Analiz motoru başlatılıyor...",
-      "> Giriş verisi işleniyor...",
-      "> Küresel haber arşivleri taranıyor...",
-      "> Kaynak güvenilirlik puanları doğrulanıyor...",
-      "> Semantik tarama başlatıldı.",
-      "> Nihai rapor oluşturuluyor..."
+      '[CORE] İddia vektörel uzayda normalize ediliyor...',
+      '[FETCH] Global haber arşivlerinde derin tarama başlatıldı...',
+      '[AUTH] Kaynak otoriteleri ve güven skorları analiz ediliyor...',
+      '[ML] Semantik benzerlik ve bağlam haritalama aktif...',
+      '[FINAL] Kanıta dayalı rapor yapısı sentezleniyor...'
     ]
     let l = 0
     const logIv = setInterval(() => {
@@ -172,36 +179,100 @@ export default function VerifyPage() {
       
       <div className="max-w-[1400px] mx-auto px-6 md:px-12 pt-6 relative z-10">
         
-        {/* PERMANENT TOP SEARCH TERMINAL */}
-        <div className="mt-8 mb-10">
-            <div className="bg-white/[0.01] backdrop-blur-3xl border border-white/5 rounded-2xl overflow-hidden shadow-2xl relative group max-w-4xl mx-auto">
-                <div className="absolute top-0 left-0 w-8 h-8 border-t border-l border-[#10b981]/10 rounded-tl-2xl pointer-events-none" />
-                <div className="flex flex-col md:flex-row items-stretch">
-                    <div className="flex-1 p-4 md:p-5">
-                        <div className="flex items-center gap-2 mb-2 opacity-30">
-                            <div className="w-1.5 h-1.5 rounded-full bg-[#10b981] animate-pulse" />
-                            <span className="text-[8px] font-black uppercase tracking-[0.2em] font-mono">FactCheck-AI // CMD_INPUT</span>
-                        </div>
-                        <textarea 
-                            value={analysisText} 
-                            onChange={e=>setAnalysisText(e.target.value)}
-                            onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();handleAnalyze()}}}
-                            placeholder="Doğrulanacak iddiayı buraya bırakın..."
-                            className="w-full bg-transparent outline-none text-base md:text-lg font-bold placeholder:text-white/5 resize-none min-h-[50px] md:min-h-[50px] custom-scrollbar text-white"
-                        />
-                    </div>
-                    <div className="w-full md:w-[160px] bg-white/[0.01] border-t md:border-t-0 md:border-l border-white/[0.03] p-4 flex flex-col justify-center items-center">
-                        <button 
-                            onClick={()=>handleAnalyze()} 
-                            disabled={isAnalyzing||!analysisText.trim()}
-                            className="w-full h-12 md:h-14 rounded-xl bg-[#10b981] hover:bg-[#059669] text-[#050a06] font-black uppercase text-[10px] tracking-[0.2em] shadow-xl transition-all active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50"
-                        >
-                            <Search className="w-4 h-4"/>
-                            {isAnalyzing ? 'ANALİZ_EDİLİYOR' : 'ANALİZ_ET'}
-                        </button>
-                    </div>
-                </div>
+        {/* PREMIUM SEARCH TERMINAL */}
+        <div className="mt-12 md:mt-16 mb-10">
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="max-w-4xl mx-auto"
+          >
+            {/* Terminal header badge */}
+            <div className="flex items-center gap-3 mb-3 px-1">
+              <div className="flex items-center gap-2 px-3 py-1 bg-[#10b981]/10 border border-[#10b981]/20 rounded-full">
+                <div className="w-1.5 h-1.5 rounded-full bg-[#10b981] shadow-[0_0_6px_#10b981] animate-pulse" />
+                <span className="text-[9px] font-black text-[#10b981] uppercase tracking-[0.3em] font-mono">FactCheck-AI Intelligence</span>
+              </div>
+              <div className="h-px flex-1 bg-gradient-to-r from-[#10b981]/20 to-transparent" />
             </div>
+
+            {/* Main terminal box */}
+            <div className="relative group">
+              {/* Glowing border effect on focus */}
+              <div className="absolute -inset-px rounded-2xl bg-gradient-to-r from-[#10b981]/0 via-[#10b981]/20 to-[#10b981]/0 opacity-0 group-focus-within:opacity-100 transition-opacity duration-700 blur-sm pointer-events-none" />
+
+              {/* Corner decorations */}
+              <div className="absolute -top-px -left-px w-5 h-5 border-t-2 border-l-2 border-[#10b981]/40 rounded-tl-2xl pointer-events-none z-10 group-focus-within:border-[#10b981] transition-colors duration-500" />
+              <div className="absolute -top-px -right-px w-5 h-5 border-t-2 border-r-2 border-[#10b981]/10 rounded-tr-2xl pointer-events-none z-10 group-focus-within:border-[#10b981]/50 transition-colors duration-500" />
+              <div className="absolute -bottom-px -left-px w-5 h-5 border-b-2 border-l-2 border-[#10b981]/10 rounded-bl-2xl pointer-events-none z-10 group-focus-within:border-[#10b981]/50 transition-colors duration-500" />
+              <div className="absolute -bottom-px -right-px w-5 h-5 border-b-2 border-r-2 border-[#10b981]/40 rounded-br-2xl pointer-events-none z-10 group-focus-within:border-[#10b981] transition-colors duration-500" />
+
+              <div className="relative bg-[#080c08]/80 backdrop-blur-3xl border border-white/[0.06] rounded-2xl overflow-hidden shadow-[0_40px_80px_rgba(0,0,0,0.8)] group-focus-within:border-[#10b981]/30 transition-all duration-500">
+                {/* Top scan line */}
+                <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[#10b981]/40 to-transparent opacity-0 group-focus-within:opacity-100 transition-opacity duration-500" />
+
+                <div className="flex flex-col md:flex-row items-stretch">
+                  {/* Input area */}
+                  <div className="flex-1 p-5 md:p-6">
+                    <div className="flex items-center gap-3 mb-3">
+                      <Search className="w-4 h-4 text-[#10b981] opacity-40 group-focus-within:opacity-100 transition-opacity" />
+                      <span className="text-[8px] font-black text-white/20 uppercase tracking-[0.25em] font-mono">İDDİA GİRİŞİ</span>
+                      {analysisText.length > 0 && (
+                        <span className="ml-auto text-[8px] font-mono text-white/20">{analysisText.length} karakter</span>
+                      )}
+                    </div>
+                    <textarea
+                      value={analysisText}
+                      onChange={e => setAnalysisText(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAnalyze() } }}
+                      placeholder="Doğrulanacak iddiayı buraya yazın veya yapıştırın..."
+                      rows={2}
+                      className="w-full bg-transparent outline-none text-base md:text-lg font-semibold placeholder:text-white/[0.08] resize-none custom-scrollbar text-white leading-relaxed"
+                    />
+                  </div>
+
+                  {/* Divider + Button */}
+                  <div className="md:w-[170px] bg-white/[0.015] border-t md:border-t-0 md:border-l border-white/[0.04] p-4 flex flex-col justify-center items-center gap-3">
+                    <motion.button
+                      onClick={() => handleAnalyze()}
+                      disabled={isAnalyzing || !analysisText.trim()}
+                      whileTap={{ scale: 0.96 }}
+                      className="w-full h-14 rounded-xl bg-[#10b981] hover:bg-[#0da06e] text-[#050a06] font-black uppercase text-[10px] tracking-[0.25em] shadow-[0_0_30px_rgba(16,185,129,0.25)] hover:shadow-[0_0_40px_rgba(16,185,129,0.45)] transition-all flex items-center justify-center gap-2.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
+                    >
+                      {isAnalyzing ? (
+                        <div className="flex items-center gap-1.5">
+                          <div className="relative w-6 h-6 flex items-center justify-center">
+                              <div className="absolute inset-0 border-2 border-[#050a06]/10 rounded-full" />
+                              <div className="absolute inset-0 border-t-2 border-[#050a06] rounded-full animate-spin" />
+                              <Zap className="w-2.5 h-2.5 text-[#050a06] animate-pulse" />
+                          </div>
+                          <span className="font-black">Analiz Ediliyor</span>
+                        </div>
+                      ) : (
+                        <><Search className="w-4 h-4" /> Analiz Et</>
+                      )}
+                    </motion.button>
+                  </div>
+                </div>
+
+                {/* Bottom status bar */}
+                <div className="flex items-center gap-6 px-5 py-2.5 border-t border-white/[0.04] bg-white/[0.01]">
+                  <div className="flex items-center gap-2">
+                    <div className="w-1 h-1 rounded-full bg-[#10b981] shadow-[0_0_4px_#10b981]" />
+                    <span className="text-[8px] font-mono text-white/20 uppercase tracking-widest">Sistem Aktif</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Shield className="w-2.5 h-2.5 text-white/15" />
+                    <span className="text-[8px] font-mono text-white/20 uppercase tracking-widest">SSL Korumalı</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Database className="w-2.5 h-2.5 text-white/15" />
+                    <span className="text-[8px] font-mono text-white/20 uppercase tracking-widest">{stats ? stats.totalSources : '...'} Kaynak</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </motion.div>
         </div>
 
         {/* TOP HEADER (RESULTS) */}
@@ -220,8 +291,12 @@ export default function VerifyPage() {
                     
                     <div className="relative z-10">
                         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-6">
-                            <div className="flex items-center gap-3">
-                                <div className="w-2 h-2 bg-emerald-500 rounded-full animate-ping shadow-[0_0_10px_#10b981]" />
+                            <div className="flex items-center gap-4">
+                                <div className="relative w-10 h-10 flex items-center justify-center">
+                                    <div className="absolute inset-0 border-2 border-emerald-500/10 rounded-full" />
+                                    <div className="absolute inset-0 border-t-2 border-emerald-500 rounded-full animate-spin shadow-[0_0_15px_rgba(16,185,129,0.3)]" />
+                                    <Zap className="w-4 h-4 text-emerald-500 animate-pulse" />
+                                </div>
                                 <div className="flex flex-col">
                                     <span className="text-[8px] font-black tracking-[0.3em] uppercase text-white/40 font-mono">Doğrulama Süreci</span>
                                     <span className="text-[11px] font-bold text-[#10b981]">{STAGES[activeStage] || 'Başlatılıyor...'}</span>
@@ -230,7 +305,7 @@ export default function VerifyPage() {
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                                 {[
                                     {l:'Kaynaklar', v:sourcesChecked},
-                                    {l:'Kapasite', v:'1.4K'},
+                                    {l:'Kapasite', v:stats ? stats.totalSources : '...'},
                                     {l:'Güvenlik', v:'SSL'},
                                     {l:'Aşama', v:`${activeStage+1}/${STAGES.length}`}
                                 ].map((m,i)=>(
@@ -252,6 +327,7 @@ export default function VerifyPage() {
                                         <div className="flex justify-between items-center text-[8px] font-bold uppercase tracking-widest font-mono">
                                             <span>{s}</span>
                                             {i<activeStage && <CheckCircle2 className="w-2.5 h-2.5 text-emerald-500"/>}
+                                            {i===activeStage && <Loader2 className="w-2.5 h-2.5 text-[#10b981] animate-spin"/>}
                                         </div>
                                     </div>
                                 ))}
@@ -338,7 +414,7 @@ export default function VerifyPage() {
                         {n.is_live && <span className="text-[7px] bg-[#10b981] text-[#050a06] px-1.5 py-0.5 rounded-full font-black tracking-widest animate-pulse font-mono">LIVE</span>}
                     </div>
                     <h4 className="text-base font-bold mb-2 group-hover:text-[#10b981] transition-colors">{n.title}</h4>
-                    <p className="text-white/30 font-medium leading-relaxed mb-4 line-clamp-2 text-[11px]">{n.content}</p>
+                    <p className="text-white/30 font-medium leading-relaxed mb-4 text-[11px]">{n.content}</p>
                     <div className="flex items-center justify-between pt-3 border-t border-white/5">
                         <div className="flex gap-3 text-[8px] font-bold text-white/10 uppercase tracking-widest font-mono">
                             <span>HABER TARİHİ</span>

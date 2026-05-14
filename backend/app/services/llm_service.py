@@ -66,31 +66,28 @@ async def generate_final_report_with_llm(
 Dil: TÜRKÇE. Bugünün Tarihi: {current_date} | Sorgu: "{user_query}"
 Veriler: {json.dumps(sources, ensure_ascii=False)}
 
-Görev: Yukarıdaki kaynakları sentezleyerek bir rapor hazırla.
+Görev: Kullanıcıya en net ve kafa karışıklığı yaratmayan teyit raporunu sun.
 
-HİYERARŞİK KURALLAR (LATEST-FIRST):
-1. ANA ODAK: Raporun girişini, sonucunu (Verdict) ve ana özetini EN GÜNCEL habere göre yap. Kullanıcı her zaman "şimdi ne olduğunu" merak eder.
-2. TARİHSEL ARKA PLAN: Daha eski tarihli benzer haberleri sadece "Geçmiş Bilgisi" veya "Benzer Vakalar" olarak belirt. Eski haberlerin, yeni haberin önüne geçmesine veya sonucu değiştirmesine izin verme.
-3. KARŞILAŞTIRMA: Eğer güncel haber ile eski haber arasında fark varsa, bunu "Geçmişte X olmuştu ancak bugün Y gerçekleşti" şeklinde net bir şekilde raporla.
-4. SUMMARY: İlk cümle her zaman EN YENİ bilgiyi içermeli.
+HAYATİ MANTIK KURALI:
+- Eğer kullanıcı "X oldu mu?" diye soruyorsa ve cevap "Hayır, olmadı" ise verdict "YALANLANDI" (iddia asılsızdır anlamında) olmalıdır. 
+- "Doğrulandı" kararı sadece iddianın GERÇEKLEŞTİĞİNİ onaylamak için kullanılır.
 
-VERDICT KARARI KURALLARI:
-- "DOĞRULANDI": Güvenilir kaynaklarca açıkça doğrulanan, net kanıtı olan olgular.
-- "YALANLANDI": Güvenilir kaynaklarca açıkça çürütülen, kanıtı olmayan tamamen yanlış iddialar.
-- "ŞÜPHELİ": Aşağıdaki durumlarda MUTLAKA kullan:
-  * Bilim dünyasında veya uzmanlar arasında tartışmalı olan konular (5G, komplo teorileri vb.)
-  * Kesin rakam veya tarih doğrulanamıyorsa
-  * Kaynaklar birbiriyle çelişiyorsa
-  * İddia kısmen doğru kısmen yanlışsa
+ANLATIM DİLİ:
+- SUMMARY: Teknik terimlerden uzak, bir haber spikeri gibi net ol. İlk cümlede cevabı ver (örn: "Hayır, Türkiye'de henüz böyle bir vaka görülmedi.").
+- ANALYSIS: Kanıtların neden yeterli veya yetersiz olduğunu, kaynakların güvenilirliğini açıkla.
 
 Yanıt Formatı (Sadece JSON):
 {{
-    "analysis": "Güncel olayın detayları ve geçmiş olaylarla farkları.",
-    "verdict": "DOĞRULANDI, YALANLANDI veya ŞÜPHELİ",
+    "analysis": "İddia ile gerçeklik arasındaki bağın derinlemesine analizi.",
+    "verdict": "DOĞRULANDI, YALANLANDI, EKSİK BİLGİ, KANIT YETERSİZ veya ŞÜPHELİ",
     "category": "Kategori İsmi",
-    "truth_score": 0.95,
-    "summary": "EN GÜNCEL habere odaklanan, geçmişi sadece referans alan profesyonel özet.",
-    "findings": ["GÜNCEL DURUM: [En yeni haber detayı]", "GEÇMİŞ BİLGİSİ: [Eski vaka referansı]", "ANALİZ: [Zaman farkı açıklaması]"]
+    "truth_score": 0.0 ile 1.0 arası puan,
+    "summary": "Kullanıcıya doğrudan hitap eden, cevabı en başta veren net özet.",
+    "findings": [
+        "🕵️ SORGU ODAĞI: [Kullanıcının asıl merak ettiği net bilgi]",
+        "📊 KANIT ANALİZİ: [Kaynaklardaki somut veriler]",
+        "📢 NET SONUÇ: [Kafa karışıklığını gideren son hüküm]"
+    ]
 }}"""
 
         completion = await llm_client.chat.completions.create(

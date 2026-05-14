@@ -45,10 +45,11 @@ export default function DashboardPage() {
         if (!user) return
         setLoading(true)
         try {
-            if (adminMode && isAdmin) {
-                const gStats = await getGlobalStats()
-                setGlobalStats(gStats)
-            } else {
+            // Global istatistikleri her zaman çek (kaynak sayısı vb. için)
+            const gStats = await getGlobalStats()
+            setGlobalStats(gStats)
+
+            if (!(adminMode && isAdmin)) {
                 const [s, a] = await Promise.all([
                     getUserStats(user.id),
                     getActivities(user.id)
@@ -92,7 +93,7 @@ export default function DashboardPage() {
                             </span>
                         </div>
                         <h1 className="text-5xl md:text-6xl font-black text-white tracking-tight uppercase leading-[0.95]">
-                            Analist <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#10b981] to-[#34d399] italic lowercase font-normal pr-2">{profile?.full_name?.split(' ')[0] || user.email?.split('@')[0]}</span>
+                            Hoş Geldin, <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#10b981] to-[#34d399] italic lowercase font-normal pr-2">{profile?.full_name?.split(' ')[0] || user.email?.split('@')[0]}</span>
                         </h1>
                     </div>
                     
@@ -108,7 +109,7 @@ export default function DashboardPage() {
                         )}
                         <div className="flex items-center gap-4 text-[10px] font-black uppercase tracking-widest bg-white/5 backdrop-blur-3xl px-8 py-4 rounded-full border border-white/5 shadow-2xl text-white/40 italic font-mono">
                             <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_#10b981]" />
-                            SİSTEM_AKTİF // {new Date().toLocaleDateString('tr-TR')}
+                            SİSTEM_AKTİF
                         </div>
                     </div>
                 </header>
@@ -121,9 +122,9 @@ export default function DashboardPage() {
                         {/* High-Impact Metrics */}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                             {[
-                                { label: 'Toplam Doğrulama', value: adminMode ? globalStats?.totalVerifications : (stats?.totalVerifications || 0), sub: 'Son 30 gün: +12%', icon: <Layers className="w-5 h-5" />, color: 'from-[#10b981]/20 to-transparent' },
-                                { label: adminMode ? 'Global Kullanıcılar' : 'Güven Skoru', value: adminMode ? globalStats?.totalUsers : `%${stats?.avgTrustScore || 0}`, sub: 'Ağ Otoritesi: Yüksek', icon: adminMode ? <Users className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />, color: 'from-emerald-500/20 to-transparent' },
-                                { label: adminMode ? 'Haber İndeksi' : 'Favori Kategori', value: adminMode ? globalStats?.totalNews : (stats?.topCategory || 'N/A'), sub: 'Veri Yoğunluğu: %92', icon: <TrendingUp className="w-5 h-5" />, color: 'from-[#10b981]/10 to-transparent' },
+                                { label: 'Toplam Doğrulama', value: adminMode ? globalStats?.totalVerifications : (stats?.totalVerifications || 0), sub: 'Sistem Analiz Verisi', icon: <Layers className="w-5 h-5" />, color: 'from-[#10b981]/20 to-transparent' },
+                                { label: adminMode ? 'Global Kullanıcılar' : 'Güven Skoru', value: adminMode ? globalStats?.totalUsers : `%${stats?.avgTrustScore || 0}`, sub: 'Ağ Otoritesi: Doğrulandı', icon: adminMode ? <Users className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />, color: 'from-emerald-500/20 to-transparent' },
+                                { label: adminMode ? 'Haber İndeksi' : 'Favori Kategori', value: adminMode ? globalStats?.totalNews : (stats?.topCategory || 'N/A'), sub: `Aktif Kaynak: ${globalStats?.totalSources || 0}`, icon: <TrendingUp className="w-5 h-5" />, color: 'from-[#10b981]/10 to-transparent' },
                             ].map((card, i) => (
                                 <motion.div key={i} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }}
                                     className="bg-white/[0.01] border border-white/5 p-10 rounded-[3rem] shadow-2xl group hover:border-[#10b981]/30 transition-all duration-500 relative overflow-hidden"
@@ -147,7 +148,7 @@ export default function DashboardPage() {
                                 <div className="flex justify-between items-center mb-16 border-b border-white/5 pb-8">
                                     <div>
                                         <h3 className="text-2xl font-black text-white uppercase tracking-tight mb-2">Analiz Radarı</h3>
-                                        <p className="text-[10px] text-white/20 font-bold uppercase tracking-[0.3em] font-mono">Sector Distribution // Global Node Sync</p>
+                                        <p className="text-[10px] text-white/20 font-bold uppercase tracking-[0.3em] font-mono">Sector Distribution</p>
                                     </div>
                                     <div className="px-6 py-3 bg-[#10b981]/10 border border-[#10b981]/20 rounded-full text-[10px] font-black text-[#10b981] uppercase tracking-widest font-mono">
                                         CANLI_VERİ_AKIŞI
@@ -156,24 +157,30 @@ export default function DashboardPage() {
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-20">
                                     <div className="space-y-10">
-                                        {[
-                                            { category: 'POLİTİKA & GÜVENLİK', count: 42, color: 'bg-emerald-500' },
-                                            { category: 'EKONOMİ & FİNANS', count: 28, color: 'bg-emerald-600' },
-                                            { category: 'BİLİM & TEKNOLOJİ', count: 18, color: 'bg-emerald-700' },
-                                            { category: 'DİJİTAL KÜLTÜR', count: 12, color: 'bg-emerald-800' },
-                                        ].map((row, i) => (
-                                            <div key={i} className="space-y-4">
-                                                <div className="flex justify-between items-end">
-                                                    <span className="text-[10px] font-black text-white/30 uppercase tracking-widest font-mono">{row.category}</span>
-                                                    <span className="text-2xl font-black text-[#10b981] font-mono">%{row.count}</span>
+                                        {(globalStats?.categoryStats || [
+                                            { category: 'POLİTİKA & GÜVENLİK', count: 42 },
+                                            { category: 'EKONOMİ & FİNANS', count: 28 },
+                                            { category: 'BİLİM & TEKNOLOJİ', count: 18 },
+                                            { category: 'DİJİTAL KÜLTÜR', count: 12 },
+                                        ]).map((row: any, i: number) => {
+                                            const total = globalStats?.totalNews || 100;
+                                            const percentage = Math.round((row.count / total) * 100) || 0;
+                                            const colors = ['bg-emerald-500', 'bg-emerald-600', 'bg-emerald-700', 'bg-emerald-800'];
+                                            
+                                            return (
+                                                <div key={i} className="space-y-4">
+                                                    <div className="flex justify-between items-end">
+                                                        <span className="text-[10px] font-black text-white/30 uppercase tracking-widest font-mono">{row.category}</span>
+                                                        <span className="text-2xl font-black text-[#10b981] font-mono">%{percentage}</span>
+                                                    </div>
+                                                    <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
+                                                        <motion.div initial={{ width: 0 }} animate={{ width: `${percentage}%` }} transition={{ duration: 1.5, delay: 0.5 + i * 0.1 }}
+                                                            className={`h-full ${colors[i % 4]} rounded-full shadow-[0_0_15px_#10b981]/40`}
+                                                        />
+                                                    </div>
                                                 </div>
-                                                <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
-                                                    <motion.div initial={{ width: 0 }} animate={{ width: `${row.count}%` }} transition={{ duration: 1.5, delay: 0.5 + i * 0.1 }}
-                                                        className={`h-full ${row.color} rounded-full shadow-[0_0_15px_#10b981]/40`}
-                                                    />
-                                                </div>
-                                            </div>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
                                     
                                     <div className="bg-white/5 border border-white/10 rounded-[3rem] p-10 flex flex-col justify-around items-center text-center backdrop-blur-3xl">

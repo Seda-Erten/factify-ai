@@ -104,7 +104,7 @@ export default function Footer() {
                 {/* BOTTOM SECTION */}
                 <div className="pt-10 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-6">
                     <p className="text-[11px] font-bold text-white/20 uppercase tracking-widest font-mono">
-                        © 2026 FactCheck Intelligence // Mezuniyet Projesi
+                        © 2026 FactCheck Intelligence
                     </p>
                     <div className="flex gap-10 text-[11px] font-bold text-white/20 uppercase tracking-widest font-mono">
                         <Link href="#" className="hover:text-white transition-colors">Kullanım Şartları</Link>

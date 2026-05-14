@@ -155,6 +155,131 @@ async def get_user_activities(user_id: str):
         return activities
     except: return []
 
+# ==================== New Stats Endpoints ====================
+async def get_user_interests(user_id: str) -> List[str]:
+    """Helper to find the top 2 categories a user frequently verifies."""
+    if not user_id or user_id in ("undefined", "null", ""):
+        return []
+    try:
+        res = supabase.table("fact_checks").select("category").eq("user_id", user_id).execute()
+        if res.data:
+            from collections import Counter
+            cats = [r["category"] for r in res.data if r.get("category")]
+            if cats:
+                return [c for c, _ in Counter(cats).most_common(2)]
+    except Exception as e:
+        print(f"Interest Analysis Error: {e}")
+    return []
+
+@app.get("/stats/user_analyses/{user_id}")
+async def get_user_analyses(user_id: str, limit: int = 8):
+    """Return recent fact checks for a user with full news details."""
+    try:
+        res = (
+            supabase.table("fact_checks")
+            .select("id, claim, category, fact_score, checked_at, news_id, news(title, image_url, source_id, url, published_at)")
+            .eq("user_id", user_id)
+            .order("checked_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        
+        # Get source names for the joined news
+        news_items_list = [r.get("news") for r in res.data if r.get("news")]
+        source_ids = list(set([n["source_id"] for n in news_items_list if n.get("source_id")]))
+        src_map = {}
+        if source_ids:
+            src_res = supabase.table("sources").select("id, name").in_("id", source_ids).execute()
+            src_map = {s["id"]: s["name"] for s in (src_res.data or [])}
+
+        items = []
+        for r in (res.data or []):
+            news_info = r.get("news") or {}
+            items.append({
+                "id": str(r.get("id")),
+                "claim": r.get("claim"),
+                "title": news_info.get("title") or r.get("claim"),
+                "category": r.get("category", "GENEL"),
+                "score": r.get("fact_score", 0),
+                "timestamp": r.get("checked_at"), 
+                "image_url": news_info.get("image_url"),
+                "source_name": src_map.get(news_info.get("source_id"), "Bilinmeyen Kaynak"),
+                "url": news_info.get("url"),
+                "published_at": news_info.get("published_at")
+            })
+        return {"data": items, "error": None}
+    except Exception as e:
+        print(f"User Analyses Error: {e}")
+        return {"data": [], "error": str(e)}
+
+@app.get("/stats/popular_interactions")
+async def get_popular_interactions(user_id: Optional[str] = None, limit: int = 8):
+    """Return most interacted news items with full metadata and personalization."""
+    try:
+        inter_res = supabase.table("user_interactions").select("news_id").execute()
+        counts = {}
+        for row in (inter_res.data or []):
+            nid = row.get("news_id")
+            if nid: counts[nid] = counts.get(nid, 0) + 1
+        
+        interests = await get_user_interests(user_id) if user_id else []
+        top_candidates = sorted(counts, key=counts.get, reverse=True)[:50]
+        
+        news_items = []
+        if top_candidates:
+            news_res = supabase.table("news").select("id, title, category, image_url, source_id, url, published_at") \
+                .in_("id", top_candidates) \
+                .not_.is_("image_url", "null").execute()
+            news_map = {n['id']: n for n in (news_res.data or [])}
+            
+            scored_items = []
+            for nid in top_candidates:
+                if nid in news_map:
+                    n = news_map[nid]
+                    score = counts[nid]
+                    if n.get("category") in interests: score += 100
+                    scored_items.append((score, n, counts[nid]))
+            
+            scored_items.sort(key=lambda x: x[0], reverse=True)
+            for _, n, orig in scored_items:
+                news_items.append({**n, "interactions": orig, "timestamp": n.get("published_at")})
+
+        if len(news_items) < limit:
+            needed = limit - len(news_items)
+            fb_res = supabase.table("news").select("id, title, category, image_url, source_id, url, published_at") \
+                .not_.is_("image_url", "null") \
+                .order("published_at", desc=True) \
+                .limit(needed).execute()
+            for n in (fb_res.data or []):
+                if n['id'] not in [x['id'] for x in news_items]:
+                    news_items.append({**n, "timestamp": n.get("published_at")})
+
+        # Add Source Names
+        source_ids = list(set([item["source_id"] for item in news_items if item.get("source_id")]))
+        if source_ids:
+            src_res = supabase.table("sources").select("id, name").in_("id", source_ids).execute()
+            src_map = {s["id"]: s["name"] for s in (src_res.data or [])}
+            for item in news_items:
+                item["source_name"] = src_map.get(item.get("source_id"), "Bilinmeyen Kaynak")
+
+        return {"data": news_items[:limit], "error": None}
+    except Exception as e:
+        print(f"Popular Interactions Error: {e}")
+        return {"data": [], "error": str(e)}
+
+@app.get("/stats/global_trends")
+async def get_global_trends(user_id: Optional[str] = None, limit: int = 8):
+    """Return globally trending news items, personalized if user_id is provided."""
+    try:
+        cat = "SANA ÖZEL" if user_id else "TRENDLER"
+        explore_data = await get_explore_news(category=cat, user_id=user_id)
+        data = explore_data[:limit] if isinstance(explore_data, list) else []
+        return {"data": data, "error": None}
+    except Exception as e:
+        print(f"Global Trends Error: {e}")
+        return {"data": [], "error": str(e)}
+
+
 @app.post("/track/interaction")
 async def track_interaction(request: dict):
     try:
@@ -430,15 +555,43 @@ async def get_global_stats():
                 accuracy_rate = round((confirmed / total) * 100, 1) if total > 0 else 0.0
         except: pass
 
+        sources = supabase.table("sources").select("id", count="exact").execute()
+        
+        # Kategori bazlı sayılar
+        cat_counts = []
+        try:
+            # PostgreSQL count grouping
+            res = supabase.table("news").select("category").execute()
+            if res.data:
+                from collections import Counter
+                counts = Counter([r.get("category", "genel") for r in res.data])
+                # En üst 4 kategoriyi al
+                for cat, count in counts.most_common(4):
+                    # Kategori ismini güzelleştir
+                    cat_name = cat.upper().replace('SAGLIK', 'SAĞLIK').replace('DUNYA', 'DÜNYA').replace('GUNDEM', 'GÜNDEM')
+                    cat_counts.append({"category": cat_name, "count": count})
+        except: pass
+
         return {
             "totalVerifications": checks.count or 0,
             "totalUsers": users.count or 0,
             "totalNews": news.count or 0,
+            "totalSources": sources.count or 0,
             "accuracyRate": accuracy_rate,
-            "avgSpeed": 0.42
+            "avgSpeed": 0.42,
+            "categoryStats": cat_counts
         }
     except:
         return {"totalVerifications": 0, "totalUsers": 0, "totalNews": 0, "accuracyRate": 0.0, "avgSpeed": 0.42}
+
+@app.get("/sources")
+async def get_sources():
+    try:
+        res = supabase.table("sources").select("id, name, url").execute()
+        return res.data or []
+    except Exception as e:
+        print(f"Sources Fetch Error: {e}")
+        return []
 
 @app.get("/")
 async def root():

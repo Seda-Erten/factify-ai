@@ -313,7 +313,7 @@ export default function ProfilePage() {
                 </div>
 
                 <div className="mt-40 pt-16 border-t border-white/5 flex justify-between items-center text-[10px] font-black text-white/10 uppercase tracking-[0.5em] italic font-mono">
-                    <span>FACTCHECK_ID_MANAGEMENT // 2026</span>
+                    <span>FACTCHECK_ID_MANAGEMENT</span>
                     <div className="flex items-center gap-3">
                         <div className="w-2 h-2 rounded-full bg-[#10b981] opacity-20" />
                         <span>ENCRYPTED_SESSION</span>

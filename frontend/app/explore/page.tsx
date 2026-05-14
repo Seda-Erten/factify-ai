@@ -210,24 +210,20 @@ export default function ExploreFeedPage() {
                                                     </span>
                                                 </div>
 
-                                                {/* Title */}
-                                                <h2 className="text-xl lg:text-3xl font-black leading-tight text-white mb-2 line-clamp-2">
-                                                    {item.title}
-                                                </h2>
+                                                {/* Text Area (Fixed & Balanced) */}
+                                                <div className="flex-1 flex flex-col justify-center mb-6">
+                                                    {/* Title */}
+                                                    <h2 className="text-xl lg:text-2xl font-black leading-tight text-white mb-4">
+                                                        {item.title}
+                                                    </h2>
 
-                                                {/* First sentences - prominent but smaller font */}
-                                                {item.content && (
-                                                    <p className="text-white/80 text-xs lg:text-sm font-semibold leading-relaxed mb-2 line-clamp-3">
-                                                        {item.content.split(/[.!?]/).slice(0, 2).join('. ').trim()}.
-                                                    </p>
-                                                )}
-
-                                                {/* Rest of content - even smaller and muted */}
-                                                {item.content && item.content.split(/[.!?]/).length > 2 && (
-                                                    <p className="text-white/30 text-[10px] lg:text-[11px] leading-relaxed mb-4 line-clamp-2 font-light">
-                                                        {item.content.split(/[.!?]/).slice(2).join('. ').trim()}
-                                                    </p>
-                                                )}
+                                                    {/* Content (Just enough for 2-3 sentences) */}
+                                                    {item.content && (
+                                                        <p className="text-white/60 text-[13px] lg:text-[14px] leading-relaxed line-clamp-5 font-medium">
+                                                            {item.content}
+                                                        </p>
+                                                    )}
+                                                </div>
 
                                                 {/* Primary CTAs */}
                                                 <div className="flex items-center gap-2 mb-4">
@@ -239,15 +235,15 @@ export default function ExploreFeedPage() {
                                                         Raporu Gör
                                                     </Link>
 
-                                                    {(item.source_url || item.url) && (
+                                                    {(item.url) && (
                                                         <a
-                                                            href={item.source_url || item.url}
+                                                            href={item.url}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
                                                             className="flex items-center gap-2 px-5 py-3 bg-white/5 border border-white/10 text-white/60 rounded-xl text-[11px] font-black uppercase tracking-widest font-mono hover:bg-white/10 hover:text-white transition-all"
                                                         >
                                                             <Globe className="w-3.5 h-3.5" />
-                                                            Kaynak
+                                                            Kaynağa Git
                                                         </a>
                                                     )}
                                                 </div>

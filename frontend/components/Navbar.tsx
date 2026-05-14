@@ -140,7 +140,7 @@ export default function Navbar() {
                                         <span className="text-[10px] font-black hidden sm:inline uppercase tracking-[0.2em] text-white">
                                             {profile?.full_name || user.email?.split('@')[0]}
                                         </span>
-                                        <span className="text-[7px] font-black text-[#10b981] uppercase tracking-[0.3em] font-mono">AKTİF ANALİST</span>
+                                        <span className="text-[7px] font-black text-[#10b981] uppercase tracking-[0.3em] font-mono">AKTİF KULLANICI</span>
                                     </div>
                                     <ChevronDown className={`w-3.5 h-3.5 transition-transform text-white/20 ${isDropdownOpen ? 'rotate-180' : ''}`} />
                                 </button>
@@ -276,7 +276,7 @@ export default function Navbar() {
                                     {isRegisterMode ? 'SİSTEME KAYIT' : 'SİSTEME GİRİŞ'}
                                 </h2>
                                 <p className="text-[#10b981] text-[10px] font-black uppercase tracking-[0.4em] italic font-mono opacity-60">
-                                    {isRegisterMode ? 'YENİ ANALİST PROFİLİ OLUŞTURUN' : 'GÜVENLİ KİMLİK DOĞRULAMA'}
+                                    {isRegisterMode ? 'YENİ KULLANICI PROFİLİ OLUŞTURUN' : 'GÜVENLİ KİMLİK DOĞRULAMA'}
                                 </p>
                             </div>
 
@@ -288,7 +288,7 @@ export default function Navbar() {
 
                             <form onSubmit={handleAuth} className="space-y-6 text-left">
                                 <div className="space-y-2">
-                                    <label className="text-[9px] font-black text-white/30 uppercase tracking-widest font-mono ml-4">ANALIST_EMAIL</label>
+                                    <label className="text-[9px] font-black text-white/30 uppercase tracking-widest font-mono ml-4">E-POSTA</label>
                                     <input 
                                         type="email" 
                                         required

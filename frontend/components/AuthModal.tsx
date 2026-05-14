@@ -132,7 +132,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     <div className="space-y-6">
                         {tab === 'register' && (
                             <div className="space-y-2">
-                                <label className="text-[9px] font-black text-white/30 uppercase tracking-widest font-mono ml-4">Analist_İsim</label>
+                                <label className="text-[9px] font-black text-white/30 uppercase tracking-widest font-mono ml-4">AD SOYAD</label>
                                 <div className="relative">
                                     <User className="absolute left-6 top-1/2 -translate-y-1/2 w-4 h-4 text-white/10" />
                                     <input 
@@ -148,7 +148,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                         )}
                         
                         <div className="space-y-2">
-                            <label className="text-[9px] font-black text-white/30 uppercase tracking-widest font-mono ml-4">Analist_Email</label>
+                            <label className="text-[9px] font-black text-white/30 uppercase tracking-widest font-mono ml-4">E-POSTA</label>
                             <div className="relative">
                                 <Mail className="absolute left-6 top-1/2 -translate-y-1/2 w-4 h-4 text-white/10" />
                                 <input 
