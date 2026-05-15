@@ -115,9 +115,9 @@ def search_realtime_news(query: str, limit: int = 5, search_type: str = "news") 
             img_url = item.get("imageUrl") or item.get("thumbnail")
             link = item.get("link", "")
             
-            # Eğer Serper resim vermediyse, hızlıca sayfadan çekmeyi dene
-            if not img_url and link:
-                img_url = extract_og_image(link)
+            # Resim çekme işlemini hız için devre dışı bırakıyoruz (Yavaşlığın ana sebebi)
+            # if not img_url and link:
+            #     img_url = extract_og_image(link)
 
             results.append({
                 "id": f"live_{str(link)[:20]}", 

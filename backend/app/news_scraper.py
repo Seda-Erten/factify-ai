@@ -102,14 +102,31 @@ def clean_html(raw_html):
 
 def get_or_create_source(name, base_url=None, rss_url=None, categories=None, scraper_type=None):
     """Veritabanında haber kaynağı yoksa oluşturur, varsa mevcut ID'yi döndürür."""
-    result = supabase.table("sources").select("*").eq("name", name).limit(1).execute()
-    
-    if result.data and len(result.data) > 0:
-        return result.data[0]["id"]
-    
-    new_source = {"name": name, "url": base_url, "rss_url": rss_url, "categories": categories, "scraper_type": scraper_type}
-    insert_result = supabase.table("sources").insert(new_source).execute()
-    return insert_result.data[0]["id"] if insert_result.data else None
+    try:
+        # Önce isim veya RSS linkiyle kontrol et
+        query = supabase.table("sources").select("*").or_(f'name.eq."{name}",rss_url.eq."{rss_url}"').execute()
+        
+        if query.data and len(query.data) > 0:
+            return query.data[0]["id"]
+        
+        new_source = {
+            "name": name, 
+            "url": base_url, 
+            "rss_url": rss_url, 
+            "categories": categories, 
+            "scraper_type": scraper_type or "RSS"
+        }
+        
+        # Insert dene, hata alırsan (çakışma gibi) sessizce geç
+        insert_result = supabase.table("sources").insert(new_source).execute()
+        return insert_result.data[0]["id"] if insert_result.data else None
+    except Exception as e:
+        # Eğer id çakışması varsa, tekrar sorgula (belki o arada eklendi)
+        res = supabase.table("sources").select("id").eq("name", name).execute()
+        if res.data:
+            return res.data[0]["id"]
+        print(f"Kaynak oluşturma uyarısı (id çakışması olabilir): {name}")
+        return None
 
 
 def extract_entry_content(entry):
@@ -207,6 +224,24 @@ def fetch_news():
     ANA GÖREV: Tüm kaynakları tek tek tarar ve yeni haberleri toplar.
     Bağlantı: main.py başlatıldığında bu fonksiyon belirli aralıklarla çalışabilir.
     """
+    # Yerli ve Milli Küresel Haber Akışı (Tamamı Türkçe)
+    global_sources = [
+        {"name": "AA Dünya", "rss_url": "https://www.aa.com.tr/tr/rss/default?cat=dunya", "base_url": "https://www.aa.com.tr", "categories": ["dunya"]},
+        {"name": "TRT Dünya", "rss_url": "https://www.trthaber.com/dunya_articles.rss", "base_url": "https://www.trthaber.com", "categories": ["dunya"]},
+        {"name": "Hürriyet Dünya", "rss_url": "https://www.hurriyet.com.tr/rss/dunya", "base_url": "https://www.hurriyet.com.tr", "categories": ["dunya"]},
+        {"name": "AA Teknoloji", "rss_url": "https://www.aa.com.tr/tr/rss/default?cat=bilim-teknoloji", "base_url": "https://www.aa.com.tr", "categories": ["teknoloji"]},
+        {"name": "TRT Ekonomi", "rss_url": "https://www.trthaber.com/ekonomi_articles.rss", "base_url": "https://www.trthaber.com", "categories": ["ekonomi"]}
+    ]
+    
+    for g_source in global_sources:
+        get_or_create_source(
+            g_source["name"], 
+            base_url=g_source["base_url"], 
+            rss_url=g_source["rss_url"], 
+            categories=g_source["categories"],
+            scraper_type="RSS"
+        )
+
     sources_result = supabase.table("sources").select("*").execute()
     if not sources_result.data: return
     

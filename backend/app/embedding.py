@@ -13,9 +13,10 @@ from app.db import supabase
 # 'paraphrase-multilingual-mpnet-base-v2' modeli seçildi. 
 # Bu model Türkçe dahil 50+ dilde cümlelerin anlamını anlayabilir.
 # 768 Boyut: Her cümle 768 farklı "anlam özelliğine" göre puanlanır.
-print(" Model yükleniyor (768 boyutlu)...")
-model = SentenceTransformer('sentence-transformers/paraphrase-multilingual-mpnet-base-v2')
-print("Model yüklendi\n")
+MODEL_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'factcheck-tr-model')
+print(f" Model yükleniyor → {MODEL_PATH}")
+model = SentenceTransformer(MODEL_PATH)
+print("FactCheck-TR Modeli yüklendi (Türkçe Haber Domain Adaptation)\n")
 
 # Modelin doğru çalıştığını ve 768 boyut ürettiğini test ediyoruz.
 test_embedding = model.encode("test")

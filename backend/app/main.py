@@ -155,20 +155,72 @@ async def get_user_activities(user_id: str):
         return activities
     except: return []
 
+@app.get("/news/hero")
+async def get_hero_news():
+    """Returns a dense set of news (25 items) for a full globe visual."""
+    try:
+        # 1. En yeni Dünya haberlerini al (15 tane)
+        world_res = supabase.table("news") \
+            .select("*, sources(name)") \
+            .eq("category", "dunya") \
+            .order("created_at", desc=True) \
+            .limit(15) \
+            .execute()
+        
+        # 2. Genel en yeni ve resimli haberleri al (15 tane)
+        general_res = supabase.table("news") \
+            .select("*, sources(name)") \
+            .not_.is_("image_url", "null") \
+            .order("created_at", desc=True) \
+            .limit(15) \
+            .execute()
+            
+        # İkisini birleştir ve mükerrerleri temizle
+        all_news = {n["id"]: n for n in (world_res.data or []) + (general_res.data or [])}.values()
+        
+        # En az 25 haber döndür (eğer veri azsa limiti zorla)
+        if len(all_news) < 20:
+            extra = supabase.table("news").select("*, sources(name)").limit(30).execute()
+            return extra.data
+            
+        return list(all_news)[:25]
+    except Exception as e:
+        print(f"Hero News Error: {e}")
+        return []
+
 # ==================== New Stats Endpoints ====================
 async def get_user_interests(user_id: str) -> List[str]:
-    """Helper to find the top 2 categories a user frequently verifies."""
+    """Helper to find the top categories a user frequently interacts with (verifications + likes/votes)."""
     if not user_id or user_id in ("undefined", "null", ""):
         return []
     try:
-        res = supabase.table("fact_checks").select("category").eq("user_id", user_id).execute()
-        if res.data:
+        # 1. Fact Checks'ten kategorileri al
+        fc_res = supabase.table("fact_checks").select("category").eq("user_id", user_id).execute()
+        
+        # 2. User Interactions'tan kategorileri al (News tablosuyla join yaparak)
+        ui_res = supabase.table("user_interactions") \
+            .select("news_id, news(category)") \
+            .eq("user_id", user_id).execute()
+        
+        all_categories = []
+        
+        # Fact check kategorilerini ekle
+        if fc_res.data:
+            all_categories.extend([r["category"] for r in fc_res.data if r.get("category")])
+            
+        # Etkileşim kategorilerini ekle
+        if ui_res.data:
+            for r in ui_res.data:
+                if r.get("news") and r["news"].get("category"):
+                    all_categories.append(r["news"]["category"])
+        
+        if all_categories:
             from collections import Counter
-            cats = [r["category"] for r in res.data if r.get("category")]
-            if cats:
-                return [c for c, _ in Counter(cats).most_common(2)]
+            # En çok etkileşim kurulan ilk 3 kategoriyi döndür
+            return [c for c, _ in Counter(all_categories).most_common(3)]
+            
     except Exception as e:
-        print(f"Interest Analysis Error: {e}")
+        print(f"Personalization Error: {e}")
     return []
 
 @app.get("/stats/user_analyses/{user_id}")
