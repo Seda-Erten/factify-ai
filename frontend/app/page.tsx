@@ -28,7 +28,7 @@ function ActivityStrip() {
     const items = trending.length > 0 ? trending : [
         { title: 'Yapay zeka haberleri doğrulama sistemleri küresel ölçekte yaygınlaşıyor', published_at: new Date().toISOString() },
         { title: 'Sosyal medyada yanlış bilgi yayılma hızı artıyor, uzmanlar uyarıyor', published_at: new Date().toISOString() },
-        { title: 'FactCheck-AI platformu 1 milyonuncu doğrulama sorgusunu işledi', published_at: new Date().toISOString() },
+        { title: 'Factify AI platformu 1 milyonuncu doğrulama sorgusunu işledi', published_at: new Date().toISOString() },
         { title: 'Dezenformasyon ile mücadelede yapay zeka modelleri ön plana çıkıyor', published_at: new Date().toISOString() },
         { title: 'Küresel haber ağları gerçek zamanlı doğrulama altyapısına geçiyor', published_at: new Date().toISOString() },
     ]
@@ -113,7 +113,7 @@ export default function Home() {
                 filter: 'blur(80px)'
             }} />
 
-            <section className="relative h-[88vh] min-h-[720px] flex flex-col z-10 border-b border-white/5">
+            <section className="relative h-screen min-h-[720px] flex flex-col z-10 border-b border-white/5">
                 <div className="absolute inset-0 z-0"><HeroScene /></div>
 
                 {/* Tactical Grid Overlay */}
@@ -132,7 +132,7 @@ export default function Home() {
                             <div className="flex items-center gap-4 mb-6">
                                 <div className="px-3 py-1 bg-white/5 rounded-lg shadow-2xl border border-white/10 flex items-center gap-2">
                                     <div className="w-1.5 h-1.5 rounded-full bg-[#10b981] shadow-[0_0_8px_#10b981]" />
-                                    <span className="text-[9px] font-black text-[#10b981] uppercase tracking-[0.3em] font-mono">FactCheck-AI Intelligence</span>
+                                    <span className="text-[9px] font-black text-[#10b981] tracking-[0.3em] font-mono">FACTIFY AI DOĞRULAMA SİSTEMİ</span>
                                 </div>
                             </div>
 
@@ -209,7 +209,7 @@ export default function Home() {
             {/* Live Streams Section */}
             <section className="relative z-10 py-16">
                 <div className="px-6 md:px-16 xl:px-28 max-w-[1400px] mx-auto space-y-24">
-                    
+
                     {/* User Specific Analyses */}
                     {user && userAnalyses.length > 0 && (
                         <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }}>
@@ -359,7 +359,7 @@ export default function Home() {
                             </h2>
 
                             <p className="text-white/50 text-lg leading-relaxed mb-12 max-w-xl">
-                                FactCheck-AI, basit bir anahtar kelime araması yapmaz. Her iddia, yapay zeka tarafından 4 katmanlı derin bir analiz sürecinden geçirilir.
+                                Factify AI, basit bir anahtar kelime araması yapmaz. Her iddia, yapay zeka tarafından 4 katmanlı derin bir analiz sürecinden geçirilir.
                             </p>
 
                             <div className="space-y-6">

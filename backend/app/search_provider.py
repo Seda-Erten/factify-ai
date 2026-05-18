@@ -62,23 +62,7 @@ def parse_relative_date(date_str: str) -> str:
     
     return ""
 
-def extract_og_image(url: str) -> str:
-    """Haber linkine gidip og:image etiketini hızlıca bulmaya çalışır."""
-    try:
-        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'}
-        # Sadece ilk 5000 byte'ı çekmek yeterli (header'lar burada olur)
-        with requests.get(url, headers=headers, timeout=2, stream=True) as r:
-            if r.status_code != 200: return None
-            chunk = r.raw.read(10000).decode('utf-8', errors='ignore')
-            # og:image bul
-            match = re.search(r'property="og:image"\s+content="([^"]+)"', chunk)
-            if not match:
-                match = re.search(r'content="([^"]+)"\s+property="og:image"', chunk)
-            if match:
-                return match.group(1)
-    except:
-        pass
-    return None
+
 
 def search_realtime_news(query: str, limit: int = 5, search_type: str = "news") -> List[Dict[str, Any]]:
     """
@@ -115,9 +99,7 @@ def search_realtime_news(query: str, limit: int = 5, search_type: str = "news") 
             img_url = item.get("imageUrl") or item.get("thumbnail")
             link = item.get("link", "")
             
-            # Resim çekme işlemini hız için devre dışı bırakıyoruz (Yavaşlığın ana sebebi)
-            # if not img_url and link:
-            #     img_url = extract_og_image(link)
+
 
             results.append({
                 "id": f"live_{str(link)[:20]}", 

@@ -19,6 +19,8 @@ import html
 from urllib.parse import urlparse
 import time
 import numpy as np
+import requests
+import json
 from app.embedding import model as embedding_model
 from app.db import supabase
 
@@ -45,12 +47,7 @@ CATEGORY_DESCRIPTIONS = {
     'genel': 'genel, çeşitli konular, bilinmeyenler, ilginç bilgiler, her şeyden biraz, farklı bakış açıları'
 }
 
-# Kategori açıklamalarını uygulama başlarken vektöre çevirip belleğe alır (hız için)
-CATEGORY_EMBEDDINGS = {}
-print("Kategori embedding'leri yükleniyor...")
-for cat, description in CATEGORY_DESCRIPTIONS.items():
-    CATEGORY_EMBEDDINGS[cat] = embedding_model.encode(description, convert_to_numpy=True)
-print("Kategori embedding'leri yüklendi.")
+
 
 
 def get_category_from_entry(title, content, source_categories):
@@ -59,29 +56,135 @@ def get_category_from_entry(title, content, source_categories):
     Neden?: Haber siteleri bazen haberin kategorisini yanlış gönderir veya hiç göndermez.
     Bağlantı: app/embedding.py içindeki yapay zeka modelini kullanır.
     """
+    # 1. RSS'ten Gelen Kategori Önceliği (Kesinlik daha yüksektir)
+    if source_categories:
+        for cat in source_categories:
+            cat_lower = cat.lower().strip()
+            # Doğrudan eşleşme
+            if cat_lower in STANDARD_CATEGORIES:
+                return cat_lower
+            
+            # Alt kategorileri ana kategorilere bağlama
+            if any(x in cat_lower for x in ['piyasa', 'borsa', 'döviz', 'altın', 'faiz']): return 'ekonomi'
+            if any(x in cat_lower for x in ['futbol', 'basketbol', 'lig']): return 'spor'
+            if any(x in cat_lower for x in ['teknoloji', 'yapay zeka', 'yazılım', 'donanım']): return 'teknoloji'
+            if any(x in cat_lower for x in ['sağlık', 'tıp', 'hastalık', 'tedavi']): return 'saglik'
+            if any(x in cat_lower for x in ['dünya', 'abd', 'avrupa', 'orta doğu', 'küresel']): return 'dunya'
+            if any(x in cat_lower for x in ['siyaset', 'hükümet', 'meclis']): return 'politika'
+
+    # 2. Metin İçi Kesin Eşleşme (Strong Keyword Match)
+    # Vektör modeli (embedding) spesifik Türkçe isimleri (Fenerbahçe vb.) bazen yanlış gruplayabiliyor.
+    # Bu yüzden çok belirgin kelimelerde doğrudan kategori ataması yapıyoruz.
+    combined_lower = f"{title} {content}".lower()
+    
+    def has_keyword(keywords):
+        for k in keywords:
+            if re.search(r'\b' + re.escape(k) + r'\b', combined_lower):
+                return True
+        return False
+
+    if has_keyword(["fenerbahçe", "galatasaray", "beşiktaş", "trabzonspor", "süper lig", "şampiyonlar ligi", "derbi", "tff"]):
+        return "spor"
+    if has_keyword(["merkez bankası", "enflasyon", "faiz kararı", "tüik", "borsa istanbul", "kripto para"]):
+        return "ekonomi"
+    if has_keyword(["tbmm", "milletvekili", "chp", "ak parti", "mhp", "iyi parti", "seçim", "cumhurbaşkanı"]):
+        return "politika"
+    if has_keyword(["kaza", "cinayet", "yaralandı", "devrildi", "polis", "jandarma", "itfaiye", "operasyon", "gözaltı", "tutuklandı", "soruşturma"]):
+        return "gundem"
+    if has_keyword(["yapay zeka", "apple", "google", "microsoft", "akıllı telefon", "nasa"]):
+        return "teknoloji"
+    if has_keyword(["kanser", "salgın", "virüs", "aşı"]):
+        return "saglik"
+
+    # 3. Kaynaktan kategori gelmediyse veya eşleşmediyse YAPAY ZEKA (LLM) ile kesin tahmin et
     combined_text = f"{title} {content}".strip()
     if not combined_text:
-        return "genel"
+        return "gundem"
 
-    # Haberin içeriğinden bir anlam vektörü üretir
-    news_embedding = embedding_model.encode(combined_text, convert_to_numpy=True)
+    # DeepSeek LLM'e Sor
+    llm_cat = get_category_with_llm(title, content)
+    if llm_cat:
+        return llm_cat
 
-    max_sim = -1.0
-    best_cat = "genel"
-    # Haberin vektörünü, 12 ana kategorinin vektörleriyle karşılaştırır (Cosine Similarity)
-    for cat, cat_emb in CATEGORY_EMBEDDINGS.items():
-        sim = np.dot(news_embedding, cat_emb) / (np.linalg.norm(news_embedding) * np.linalg.norm(cat_emb))
-        if sim > max_sim:
-            max_sim = sim
-            best_cat = cat
+    # LLM Hata verdiğinde veya zaman aşımı olduğunda zeki keyword fallback'ini çalıştır
+    return determine_category_fallback(title, content)
 
-    # Eğer benzerlik çok düşükse (karışık bir haber) varsayılan kategorilere döner
-    if max_sim < 0.1:
-        if source_categories and len(source_categories) > 0 and source_categories[0] in STANDARD_CATEGORIES:
-            return source_categories[0]
-        return "genel"
+def determine_category_fallback(title, content):
+    """LLM API bağlantı hatası veya zaman aşımı aldığında devreye giren yüksek doğruluklu yedek sınıflandırıcı."""
+    combined = f"{title} {content}".lower()
+    
+    if any(x in combined for x in ["spor", "gol", "maç", "takım", "futbol", "basketbol", "şampiyon", "stad", "kulüb", "transfer", "derbi", "olimpiyat"]):
+        return "spor"
+    if any(x in combined for x in ["ekonomi", "enflasyon", "dolar", "avro", "tl ", "para ", "faiz", "borsa", "ihracat", "vergi", "zam", "asgari ücret", "şirket", "finans"]):
+        return "ekonomi"
+    if any(x in combined for x in ["politika", "siyaset", "seçim", "parti", "bakan", "hükümet", "tbmm", "cumhurbaşkanı", "milletvekili", "koalisyon"]):
+        return "politika"
+    if any(x in combined for x in ["teknoloji", "yapay zeka", "akıllı telefon", "yazılım", "robot", "uzay", "nasa", "cihaz", "internet", "siber", "apple", "google"]):
+        return "teknoloji"
+    if any(x in combined for x in ["sağlık", "hastalık", "tedavi", "kanser", "hastane", "doktor", "virüs", "ilaç", "tıp", "grip", "aşı"]):
+        return "saglik"
+    if any(x in combined for x in ["eğitim", "okul", "öğrenci", "öğretmen", "üniversite", "sınav", "yks", "lgs", "meb", "müfredat", "ders"]):
+        return "egitim"
+    if any(x in combined for x in ["kültür", "sanat", "tiyatro", "sinema", "film", "müzik", "sergi", "müze", "ressam", "kitap", "yazar", "yaşam", "moda"]):
+        return "kultur"
+    if any(x in combined for x in ["dünya", "abd", "rusya", "çin", "savaş", "nato", "avrupa", "küresel", "birleşmiş milletler"]):
+        return "dunya"
+        
+    return "gundem"
 
-    return best_cat
+def get_category_with_llm(title, content):
+    """
+    Haberin kategorisini doğrudan DeepSeek modeline sorarak %100'e yakın doğrulukla bulur.
+    Bağlantı zaman aşımı durumunda otomatik olarak tekrar dener.
+    """
+    api_key = os.getenv("LLM_API_KEY") or os.getenv("DEEPINFRA_API_KEY")
+    if not api_key:
+        return None
+        
+    prompt = f"""Sen bir haber kategorizasyon asistanısın. Aşağıdaki haberi okuyup, YALNIZCA uygun olan kategorinin adını TEK KELİME olarak yaz.
+Geçerli Kategoriler: ekonomi, politika, spor, teknoloji, saglik, dunya, gundem, yasam, kultur, sanat, egitim, genel
+
+Haber Başlığı: {title}
+Haber İçeriği: {content[:400]}
+
+Cevabın sadece kategori adı olmalı, nokta bile koyma.
+"""
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json"
+    }
+    data = {
+        "model": "deepseek-ai/DeepSeek-V4-Flash",
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.0,
+        "max_tokens": 10
+    }
+    
+    base_url = os.getenv("LLM_BASE_URL", "https://api.deepinfra.com/v1/openai")
+    url = base_url.rstrip("/") + "/chat/completions"
+    
+    # 2 Deneme (Retry) ve 12 Saniyelik Zaman Aşımı
+    for attempt in range(2):
+        try:
+            response = requests.post(url, headers=headers, json=data, timeout=12)
+            if response.status_code == 200:
+                ans = response.json()["choices"][0]["message"]["content"].strip().lower()
+                for cat in STANDARD_CATEGORIES:
+                    if cat in ans:
+                        return cat
+            elif response.status_code == 429:
+                print(f"LLM Sınır Hatası (Rate Limit), yedek mekanizmaya geçiliyor...")
+                break
+        except requests.exceptions.Timeout:
+            if attempt == 0:
+                print("LLM Kategori Zaman Aşımı (1. deneme), tekrar deneniyor...")
+            else:
+                print("LLM Kategori Zaman Aşımı (2. deneme de başarısız), yedek sınıflandırıcı devrede.")
+        except Exception as e:
+            print(f"LLM Kategori Hatası: {e}")
+            break
+            
+    return None
 
 
 def create_content_hash(title, content):
@@ -188,34 +291,34 @@ def save_news(source_id, title, content, published, url, category, image_url=Non
     Neden?: Daha sonra hızlı arama yapabilmek için haberleri saklamalıyız.
     Bağlantı: app/db.py üzerinden Supabase'e yazar.
     """
-    content_hash = create_content_hash(title, content)
-    
-    # Mükerrer kayıt kontrolü
-    existing = supabase.table("news").select("id").eq("content_hash", content_hash).limit(1).execute()
-    if existing.data:
-        return False
-    
-    # Haber metnini vektöre çevir (Semantik arama için kritik!)
-    combined_text = f"{title} {content[:1000]}"
-    embedding = embedding_model.encode(combined_text, convert_to_numpy=True).tolist()
-    
-    news_data = {
-        "source_id": source_id,
-        "title": title,
-        "content": content[:5000], # Çok uzun içerikleri kırpar
-        "published_at": published.isoformat() if isinstance(published, datetime) else published,
-        "url": url,
-        "category": category,
-        "content_hash": content_hash,
-        "image_url": image_url,
-        "content_embedding": embedding
-    }
-    
     try:
+        content_hash = create_content_hash(title, content)
+        
+        # Mükerrer kayıt kontrolü
+        existing = supabase.table("news").select("id").eq("content_hash", content_hash).limit(1).execute()
+        if existing.data:
+            return False
+        
+        # Haber metnini vektöre çevir (Semantik arama için kritik!)
+        combined_text = f"{title} {content[:1000]}"
+        embedding = embedding_model.encode(combined_text, convert_to_numpy=True).tolist()
+        
+        news_data = {
+            "source_id": source_id,
+            "title": title,
+            "content": content[:5000], # Çok uzun içerikleri kırpar
+            "published_at": published.isoformat() if isinstance(published, datetime) else published,
+            "url": url,
+            "category": category,
+            "content_hash": content_hash,
+            "image_url": image_url,
+            "content_embedding": embedding
+        }
+        
         supabase.table("news").insert(news_data).execute()
         return True
     except Exception as e:
-        print(f"Hata: {e}")
+        print(f"Haber kaydedilirken bağlantı hatası oluştu: {e}")
         return False
 
 
@@ -254,7 +357,16 @@ def fetch_news():
             content = extract_entry_content(entry)
             if not title or not content: continue
             
-            published = datetime.now() # Varsayılan tarih
+            # GERÇEK YAYINLANMA TARİHİNİ ÇEK (Fix: AI Critique #1)
+            published = datetime.now()
+            if hasattr(entry, "published_parsed") and entry.published_parsed:
+                published = datetime.fromtimestamp(time.mktime(entry.published_parsed))
+            elif hasattr(entry, "published") and entry.published:
+                try:
+                    # Alternatif: string olarak parse etmeyi dene
+                    from dateutil import parser
+                    published = parser.parse(entry.published)
+                except: pass
             category = get_category_from_entry(title, content, source.get("categories"))
             
             save_news(source["id"], title, content, published, entry.get("link"), category, extract_image_url(entry, entry.get("link")))

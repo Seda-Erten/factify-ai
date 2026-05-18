@@ -44,7 +44,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                         id: userId,
                         full_name: currentUser.user_metadata?.full_name || currentUser.email?.split('@')[0],
                         avatar_url: currentUser.user_metadata?.avatar_url || '',
-                        bio: 'FactCheck AI Kullanıcısı'
+                        bio: 'Factify AI Kullanıcısı'
                     })
                     .select()
                     .single()

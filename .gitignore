@@ -25,3 +25,8 @@ yarn-error.log*
 
 
 *.safetensors
+*.pt
+*.pth
+*.bin
+backend/results/
+backend/app/factcheck-judge-model/

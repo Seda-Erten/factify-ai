@@ -80,11 +80,16 @@ export default function Navbar() {
                 >
                     {/* Logo - Emerald Noir */}
                     <Link href="/" className="flex items-center gap-4 group">
-                        <div className="p-2.5 rounded-xl bg-[#10b981]/10 border border-[#10b981]/20 group-hover:bg-[#10b981]/20 transition-all shadow-[0_0_15px_rgba(16,185,129,0.1)]">
-                            <Shield className="w-5 h-5 text-[#10b981]" />
+                        <div className="p-2.5 rounded-xl bg-[#10b981]/10 border border-[#10b981]/20 group-hover:bg-[#10b981]/20 group-hover:border-[#10b981]/40 transition-all shadow-[0_0_15px_rgba(16,185,129,0.1)]">
+                            <svg className="w-5 h-5 text-[#10b981] group-hover:rotate-6 transition-transform duration-500" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" className="opacity-20" />
+                                <path d="M9 17V7H16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                <path d="M9 12H14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                <path d="M13 17L15 19L19 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
                         </div>
                         <span className="text-xl font-black tracking-tighter text-white font-mono">
-                            FACTCHECK<span className="text-[#10b981]">_</span>AI
+                            FACTIFY<span className="text-[#10b981]">_</span>AI
                         </span>
                     </Link>
 

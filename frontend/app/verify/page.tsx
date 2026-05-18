@@ -157,6 +157,61 @@ export default function VerifyPage() {
     return {bg:'bg-amber-500/10', text:'text-amber-400', label:'ŞÜPHELİ', icon: AlertTriangle}
   }
 
+  const getFindingStyle = (text: string) => {
+    const t = text.toLowerCase();
+    
+    // Yeşil (Doğru / Tutarlı / Kanıtlı)
+    if (
+      t.includes('doğru') || 
+      t.includes('tutarlı') || 
+      t.includes('kanıt') || 
+      t.includes('güvenilir') || 
+      t.includes('eşleş') || 
+      t.includes('doğrulan') ||
+      t.includes('resmi') ||
+      t.includes('orijinal') ||
+      t.includes('gerçek')
+    ) {
+      return {
+        bg: 'bg-emerald-500/[0.01]',
+        border: 'border-emerald-500/10 hover:border-emerald-500/30',
+        text: 'text-emerald-400/90',
+        dotBg: 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]',
+        numText: 'text-emerald-500/80'
+      }
+    }
+    
+    // Kırmızı (Çelişki / Yalan / Uydurma / Yanıltıcı)
+    if (
+      t.includes('yalan') || 
+      t.includes('yanıltıcı') || 
+      t.includes('çeliş') || 
+      t.includes('uydurma') || 
+      t.includes('sahte') || 
+      t.includes('manipüle') ||
+      t.includes('bulunamadı') ||
+      t.includes('risk') ||
+      t.includes('hatalı')
+    ) {
+      return {
+        bg: 'bg-rose-500/[0.01]',
+        border: 'border-rose-500/10 hover:border-rose-500/30',
+        text: 'text-rose-400/90',
+        dotBg: 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.6)]',
+        numText: 'text-rose-500/80'
+      }
+    }
+    
+    // Sarı (Şüpheli / Kanıt Yetersiz / Tarafsız)
+    return {
+      bg: 'bg-amber-500/[0.01]',
+      border: 'border-amber-500/10 hover:border-amber-500/30',
+      text: 'text-amber-400/90',
+      dotBg: 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]',
+      numText: 'text-amber-500/80'
+    }
+  }
+
   if(!mounted)return null
   const vs = getV(analysisResult?.verdict, analysisResult?.confidence_score)
   const fullAnalysis = (analysisResult?.step_by_step_analysis || '') + (analysisResult?.xai_explanation || '')
@@ -191,7 +246,7 @@ export default function VerifyPage() {
             <div className="flex items-center gap-3 mb-3 px-1">
               <div className="flex items-center gap-2 px-3 py-1 bg-[#10b981]/10 border border-[#10b981]/20 rounded-full">
                 <div className="w-1.5 h-1.5 rounded-full bg-[#10b981] shadow-[0_0_6px_#10b981] animate-pulse" />
-                <span className="text-[9px] font-black text-[#10b981] uppercase tracking-[0.3em] font-mono">FactCheck-AI Intelligence</span>
+                <span className="text-[9px] font-black text-[#10b981] tracking-[0.3em] font-mono">FACTIFY AI DOĞRULAMA SİSTEMİ</span>
               </div>
               <div className="h-px flex-1 bg-gradient-to-r from-[#10b981]/20 to-transparent" />
             </div>
@@ -359,15 +414,38 @@ export default function VerifyPage() {
                             {vs.label}
                         </div>
                         <div className="flex flex-col">
-                            <span className="text-[7px] font-black text-white/20 uppercase tracking-[0.3em] font-mono">DURUM_KODU</span>
+                            <span className="text-[7px] font-black text-white/20 uppercase tracking-[0.3em] font-mono">ANALİZ DURUMU</span>
                             <div className="flex items-center gap-1.5 text-[8px] font-black text-[#10b981] uppercase tracking-widest font-mono">
-                                <Shield className="w-2.5 h-2.5"/> SİSTEM_ONAYLI
+                                <Shield className="w-2.5 h-2.5"/> SİSTEM ONAYLI
                             </div>
                         </div>
                     </div>
                 </div>
                 
-                <div className="flex items-start gap-3 mb-5">
+                {analysisResult.findings?.length > 0 && (
+                  <div className="mb-6">
+                    <h3 className="text-[9px] font-black text-white/40 uppercase tracking-widest mb-3 font-mono">Teyit Bulguları</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {analysisResult.findings.map((f:string,i:number)=>{
+                        const fs = getFindingStyle(f);
+                        return (
+                          <div key={i} className={`p-4 ${fs.bg} border ${fs.border} rounded-2xl transition-all duration-300 flex flex-col justify-between min-h-[100px] relative overflow-hidden group`}>
+                            {/* Glow accent matching color */}
+                            <div className="flex items-center justify-between mb-2">
+                              <span className={`${fs.numText} font-black font-mono text-[11px]`}>BULGU 0{i+1}</span>
+                              <div className={`w-2 h-2 rounded-full ${fs.dotBg}`} />
+                            </div>
+                            <p className="text-[12px] font-semibold leading-relaxed text-white/80 group-hover:text-white transition-colors">
+                              {f}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                
+                <div className="flex items-start gap-4 p-5 bg-white/[0.01] border border-white/[0.03] rounded-2xl relative overflow-hidden">
                     <div className="w-9 h-9 rounded-xl bg-white/5 border border-white/5 flex items-center justify-center flex-shrink-0">
                         <FileText className="w-4 h-4 text-[#10b981]"/>
                     </div>
@@ -378,17 +456,6 @@ export default function VerifyPage() {
                         </p>
                     </div>
                 </div>
-
-                {analysisResult.findings?.length > 0 && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-5">
-                    {analysisResult.findings.map((f:string,i:number)=>(
-                      <div key={i} className="p-3.5 bg-white/[0.01] border border-white/[0.02] rounded-xl text-[12px] font-medium text-white/40 hover:border-[#10b981]/20 transition-all flex gap-3">
-                        <span className="text-[#10b981] font-black font-mono text-[10px]">0{i+1}</span>
-                        {f}
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
 
               <div className="flex flex-col md:flex-row items-start md:items-center justify-between border-b border-white/5 mb-6 pb-3 gap-4">

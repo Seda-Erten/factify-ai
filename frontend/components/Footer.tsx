@@ -54,11 +54,16 @@ export default function Footer() {
                 <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-12 gap-12 border-t border-white/5 pt-20 mb-20">
                     <div className="col-span-2 lg:col-span-4 space-y-8">
                         <Link href="/" className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-[#10b981]/10 rounded-xl flex items-center justify-center border border-[#10b981]/20">
-                                <Shield className="w-5 h-5 text-[#10b981]" />
+                            <div className="w-10 h-10 bg-[#10b981]/10 rounded-xl flex items-center justify-center border border-[#10b981]/20 hover:border-[#10b981]/40 transition-all">
+                                <svg className="w-5 h-5 text-[#10b981]" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" className="opacity-20" />
+                                    <path d="M9 17V7H16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                    <path d="M9 12H14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                    <path d="M13 17L15 19L19 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                </svg>
                             </div>
-                            <span className="text-xl font-black tracking-tighter text-white font-mono uppercase">
-                                FACTCHECK<span className="text-[#10b981]">_</span>AI
+                            <span className="text-xl font-black tracking-tighter text-white font-mono">
+                                FACTIFY<span className="text-[#10b981]">_</span>AI
                             </span>
                         </Link>
                         <p className="text-white/40 text-sm leading-relaxed font-medium max-w-xs">
@@ -104,7 +109,7 @@ export default function Footer() {
                 {/* BOTTOM SECTION */}
                 <div className="pt-10 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-6">
                     <p className="text-[11px] font-bold text-white/20 uppercase tracking-widest font-mono">
-                        © 2026 FactCheck Intelligence
+                        © 2026 Factify AI Doğrulama Sistemi
                     </p>
                     <div className="flex gap-10 text-[11px] font-bold text-white/20 uppercase tracking-widest font-mono">
                         <Link href="#" className="hover:text-white transition-colors">Kullanım Şartları</Link>

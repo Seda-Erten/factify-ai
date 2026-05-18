@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { Libre_Baskerville, Inter } from 'next/font/google'
 import Navbar from '../components/Navbar'
-import Footer from '../components/Footer'
+import ConditionalFooter from '../components/ConditionalFooter'
 import { AuthProvider } from '../contexts/AuthContext'
 import './globals.css'
 
@@ -19,7 +19,7 @@ const inter = Inter({
 })
 
 export const metadata: Metadata = {
-    title: 'FactCheck | Bağımsız Haber Analizi ve Doğrulama Merkezi',
+    title: 'Factify AI | Bağımsız Haber Analizi ve Doğrulama Merkezi',
     description: 'Gazetecilik standartlarında, yapay zeka destekli profesyonel haber doğrulama platformu.',
 }
 
@@ -38,7 +38,7 @@ export default function RootLayout({
                 <AuthProvider>
                     <Navbar />
                     {children}
-                    <Footer />
+                    <ConditionalFooter />
                 </AuthProvider>
             </body>
         </html>

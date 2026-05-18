@@ -87,9 +87,9 @@ export default function DashboardPage() {
                 <header className="mb-16 flex flex-col lg:flex-row justify-between items-start lg:items-end gap-10 border-b border-white/5 pb-12">
                     <div className="space-y-4">
                         <div className="flex items-center gap-3">
-                            <span className="px-3 py-1 bg-[#10b981]/10 text-[#10b981] border border-[#10b981]/20 text-[9px] font-black uppercase tracking-[0.3em] rounded-sm font-mono">NODE_AUTHORIZED</span>
+                            <span className="px-3 py-1 bg-[#10b981]/10 text-[#10b981] border border-[#10b981]/20 text-[9px] font-black uppercase tracking-[0.3em] rounded-sm font-mono">ANALİST ONAYLI</span>
                             <span className="text-[10px] font-black uppercase tracking-[0.5em] text-white/30 font-mono">
-                                {adminMode ? 'GLOBAL_CONTROL_PANEL' : 'PERSONAL_COMMAND_CENTER'}
+                                {adminMode ? 'KÜRESEL YÖNETİM PANELİ' : 'KULLANICI KONTROL PANELİ'}
                             </span>
                         </div>
                         <h1 className="text-5xl md:text-6xl font-black text-white tracking-tight uppercase leading-[0.95]">
@@ -109,7 +109,7 @@ export default function DashboardPage() {
                         )}
                         <div className="flex items-center gap-4 text-[10px] font-black uppercase tracking-widest bg-white/5 backdrop-blur-3xl px-8 py-4 rounded-full border border-white/5 shadow-2xl text-white/40 italic font-mono">
                             <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_#10b981]" />
-                            SİSTEM_AKTİF
+                            SİSTEM AKTİF
                         </div>
                     </div>
                 </header>
@@ -151,7 +151,7 @@ export default function DashboardPage() {
                                         <p className="text-[10px] text-white/20 font-bold uppercase tracking-[0.3em] font-mono">Sector Distribution</p>
                                     </div>
                                     <div className="px-6 py-3 bg-[#10b981]/10 border border-[#10b981]/20 rounded-full text-[10px] font-black text-[#10b981] uppercase tracking-widest font-mono">
-                                        CANLI_VERİ_AKIŞI
+                                        CANLI VERİ AKIŞI
                                     </div>
                                 </div>
 
@@ -163,7 +163,7 @@ export default function DashboardPage() {
                                             { category: 'BİLİM & TEKNOLOJİ', count: 18 },
                                             { category: 'DİJİTAL KÜLTÜR', count: 12 },
                                         ]).map((row: any, i: number) => {
-                                            const total = globalStats?.totalNews || 100;
+                                            const total = globalStats?.categoryStats?.reduce((acc: number, curr: any) => acc + (curr.count || 0), 0) || 100;
                                             const percentage = Math.round((row.count / total) * 100) || 0;
                                             const colors = ['bg-emerald-500', 'bg-emerald-600', 'bg-emerald-700', 'bg-emerald-800'];
                                             
@@ -191,7 +191,7 @@ export default function DashboardPage() {
                                          <div className="w-full h-px bg-white/10" />
                                          <div className="space-y-2">
                                              <p className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] font-mono">ORTALAMA TEYİT HIZI</p>
-                                             <p className="text-6xl font-black text-white tracking-tighter">{globalStats?.avgSpeed || 0.42}<span className="text-2xl text-[#10b981]">ms</span></p>
+                                             <p className="text-6xl font-black text-white tracking-tighter">{globalStats?.avgSpeed || 0.84}<span className="text-2xl text-[#10b981]">sn</span></p>
                                          </div>
                                     </div>
                                 </div>
@@ -207,7 +207,7 @@ export default function DashboardPage() {
                                      <div className="absolute top-0 right-0 w-32 h-32 bg-[#10b981]/5 rounded-bl-[5rem] -mr-10 -mt-10" />
                                      
                                      <h3 className="text-2xl font-black text-white mb-12 flex items-center justify-between relative z-10 font-mono">
-                                        İSTİHBARAT_AKIŞI
+                                        DOĞRULAMA AKIŞI
                                         <div className="p-3 bg-white/5 rounded-2xl border border-white/5"><Clock className="w-5 h-5 text-[#10b981]" /></div>
                                      </h3>
 
@@ -244,13 +244,13 @@ export default function DashboardPage() {
                                         )) : (
                                             <div className="py-20 text-center opacity-10">
                                                 <FileText className="w-16 h-16 mx-auto mb-6 text-white" />
-                                                <p className="text-[10px] font-black uppercase tracking-[0.3em] font-mono">VERİ_YOK</p>
+                                                <p className="text-[10px] font-black uppercase tracking-[0.3em] font-mono">VERİ BULUNAMADI</p>
                                             </div>
                                         )}
                                      </div>
                                      
                                      <Link href="/verify" className="mt-12 block w-full py-6 bg-[#10b981] text-[#050a06] text-center text-[11px] font-black uppercase tracking-[0.4em] rounded-[2rem] shadow-2xl hover:bg-[#059669] hover:scale-[1.02] active:scale-95 transition-all font-mono">
-                                        YENİ_ANALİZ_BAŞLAT
+                                        YENİ ANALİZ BAŞLAT
                                     </Link>
                                 </div>
                             </motion.div>
