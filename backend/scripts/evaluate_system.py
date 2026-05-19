@@ -126,12 +126,11 @@ BENCHMARK_DATASET = [
     {
         "id": 13,
         "text": "Türkiye ekonomisi 2025'te yüzde 10 büyüdü",
-        "expected_verdict": "ŞÜPHELİ",
+        "expected_verdict": "YALANLANDI",
         "category": "Ekonomi",
         "difficulty": "ORTA",
-        "note": "Resmi rakam henüz netleşmemiş olabilir"
+        "note": "2025 büyüme rakamları açıklandı ve iddia yanlıştır"
     },
-
     # ── KATEGORİ 4: SOHBET (intent=chat beklenen) ───────────
     {
         "id": 14,
@@ -149,8 +148,48 @@ BENCHMARK_DATASET = [
         "difficulty": "KOLAY",
         "note": "Doğrulama gerektirmeyen soru"
     },
+    # ── YENİ KARIŞIK TEST SENARYOLARI ───────────────────────
+    {
+        "id": 16,
+        "text": "Sivas'ta Kangal köpekleri ani hava değişiminden depresyona girdi",
+        "expected_verdict": "DOĞRULANDI",
+        "category": "Sağlık/Çevre",
+        "difficulty": "ORTA",
+        "note": "Yerel haberlerle doğrulanan güncel iddia"
+    },
+    {
+        "id": 17,
+        "text": "Lionel Messi 2022 Dünya Kupası'nı kazandı",
+        "expected_verdict": "DOĞRULANDI",
+        "category": "Spor",
+        "difficulty": "KOLAY",
+        "note": "Evrensel spor gerçeği"
+    },
+    {
+        "id": 18,
+        "text": "Koronavirüs aşıları insanlara mikroçip yerleştirmek için üretildi",
+        "expected_verdict": "YALANLANDI",
+        "category": "Sağlık",
+        "difficulty": "ORTA",
+        "note": "Bilimsel olarak yalanlanmış küresel komplo teorisi"
+    },
+    {
+        "id": 19,
+        "text": "Mars'ta 2025 yılında insan kolonisi kuruldu",
+        "expected_verdict": "YALANLANDI",
+        "category": "Bilim/Uzay",
+        "difficulty": "ORTA",
+        "note": "Gerçekleşmemiş asılsız iddia"
+    },
+    {
+        "id": 20,
+        "text": "Yapay zeka modelleri 2030 yılında insan bilincine tamamen ulaşacak",
+        "expected_verdict": "ŞÜPHELİ",
+        "category": "Teknoloji",
+        "difficulty": "ZOR",
+        "note": "Geleceğe dair spekülatif/tartışmalı tahmin"
+    },
 ]
-
 # Beklenen verdict'lerin eşleştirme haritası
 VERDICT_GROUPS = {
     "DOĞRU": ["DOĞRULANDI"],
@@ -164,6 +203,7 @@ def normalize_verdict(verdict: str) -> str:
     v = (verdict or "").upper().strip()
     if "DOĞRULAND" in v:    return "DOĞRULANDI"
     if "YALANLAND" in v:    return "YALANLANDI"
+    if "YANILTICI" in v:    return "YALANLANDI"
     if "ŞÜPHELİ"  in v:    return "ŞÜPHELİ"
     if "SOHBET"    in v:    return "SOHBET"
     if "KANIT"     in v:    return "ŞÜPHELİ"

@@ -54,7 +54,7 @@ function latLonToVec3(lat: number, lon: number, r: number): THREE.Vector3 {
     )
 }
 
-export default function HeroScene() {
+export default function HeroScene({ cities = CITIES }: { cities?: CityData[] }) {
     const containerRef = useRef<HTMLDivElement>(null)
 
     useEffect(() => {
@@ -176,7 +176,7 @@ export default function HeroScene() {
         interface MarkerSet { inner: THREE.Mesh; hitbox: THREE.Mesh; ringStatic: THREE.Mesh; ripples: THREE.Mesh[]; crosshair: THREE.Group; idx: number }
         const markers: MarkerSet[] = []
 
-        CITIES.forEach((city, idx) => {
+        cities.forEach((city, idx) => {
             const pos    = latLonToVec3(city.lat, city.lon, RADIUS + 1.2)
             const normal = pos.clone().normalize()
             const col    = VERDICT_COLOR[city.verdict]
@@ -245,8 +245,9 @@ export default function HeroScene() {
         ]
 
         arcs.forEach(([a, b]) => {
-            const va  = latLonToVec3(CITIES[a].lat, CITIES[a].lon, RADIUS)
-            const vb  = latLonToVec3(CITIES[b].lat, CITIES[b].lon, RADIUS)
+            if (!cities[a] || !cities[b]) return
+            const va  = latLonToVec3(cities[a].lat, cities[a].lon, RADIUS)
+            const vb  = latLonToVec3(cities[b].lat, cities[b].lon, RADIUS)
             const mid = va.clone().add(vb).multiplyScalar(0.5)
             mid.normalize().multiplyScalar(RADIUS + va.distanceTo(vb) * 0.42)
             
@@ -321,7 +322,7 @@ export default function HeroScene() {
             if (hits.length > 0) {
                 const idx = (hits[0].object as THREE.Mesh).userData.cityIdx as number
                 window.dispatchEvent(new CustomEvent('globeCityClick', {
-                    detail: { city: CITIES[idx], x: e.clientX, y: e.clientY }
+                    detail: { city: cities[idx], x: e.clientX, y: e.clientY }
                 }))
             }
         }
@@ -409,7 +410,7 @@ export default function HeroScene() {
             while (containerRef.current?.firstChild)
                 containerRef.current.removeChild(containerRef.current.firstChild!)
         }
-    }, [])
+    }, [cities])
 
     return <div ref={containerRef} className="absolute inset-0" style={{ cursor: 'grab' }} />
 }

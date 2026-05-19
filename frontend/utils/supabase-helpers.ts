@@ -291,32 +291,9 @@ export const getGlobalTrends = async (limit: number = 6, userId?: string) => {
 export const getGlobeNewsPoints = async () => {
     try {
         const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
-        const response = await fetch(`${API_URL}/explore?category=HEPSİ`)
+        const response = await fetch(`${API_URL}/stats/globe_real_news`)
         const data = await response.json()
-        if (!data) return []
-
-        const strategicCities = [
-            { name: 'İstanbul', lat: 41.0082, lon: 28.9784, country: 'TR' },
-            { name: 'New York', lat: 40.7128, lon: -74.0060, country: 'US' },
-            { name: 'London', lat: 51.5074, lon: -0.1278, country: 'UK' },
-            { name: 'Tokyo', lat: 35.6762, lon: 139.6503, country: 'JP' },
-            { name: 'Berlin', lat: 52.5200, lon: 13.4050, country: 'DE' }
-        ]
-
-        return data.map((news: any, idx: number) => {
-            const city = strategicCities[idx % strategicCities.length]
-            return {
-                id: news.id,
-                name: city.name,
-                lat: city.lat,
-                lon: city.lon,
-                country: city.country,
-                claim: news.title,
-                verdict: idx % 3 === 0 ? 'DOĞRULANDI' : (idx % 3 === 1 ? 'YANILTICI' : 'İNCELENİYOR'),
-                source: news.sources?.name || 'Global News',
-                time: new Date(news.published_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            }
-        })
+        return data || []
     } catch (err) {
         console.error('getGlobeNewsPoints error:', err)
         return []

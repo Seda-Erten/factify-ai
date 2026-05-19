@@ -1,52 +1,52 @@
 {
-  "timestamp": "2026-05-18T09:02:25.177843",
+  "timestamp": "2026-05-19T16:17:57.493485",
   "summary": {
-    "accuracy": 33.33,
-    "macro_precision": 41.67,
-    "macro_recall": 24.44,
-    "macro_f1": 28.57,
-    "total_tests": 15,
-    "correct": 5,
-    "wrong": 10
+    "accuracy": 60.0,
+    "macro_precision": 54.17,
+    "macro_recall": 51.59,
+    "macro_f1": 51.07,
+    "total_tests": 20,
+    "correct": 12,
+    "wrong": 8
   },
   "class_metrics": {
     "DOĞRULANDI": {
-      "precision": 100.0,
-      "recall": 40.0,
-      "f1": 57.14,
-      "tp": 2,
-      "fp": 0,
-      "fn": 3
+      "precision": 62.5,
+      "recall": 71.43,
+      "f1": 66.67,
+      "tp": 5,
+      "fp": 3,
+      "fn": 2
     },
     "YALANLANDI": {
-      "precision": 0,
-      "recall": 0.0,
-      "f1": 0,
-      "tp": 0,
-      "fp": 0,
-      "fn": 5
+      "precision": 80.0,
+      "recall": 50.0,
+      "f1": 61.54,
+      "tp": 4,
+      "fp": 1,
+      "fn": 4
     },
     "ŞÜPHELİ": {
-      "precision": 25.0,
+      "precision": 20.0,
       "recall": 33.33,
-      "f1": 28.57,
+      "f1": 25.0,
       "tp": 1,
-      "fp": 3,
+      "fp": 4,
       "fn": 2
     }
   },
   "difficulty_stats": {
     "KOLAY": {
-      "count": 10,
-      "accuracy": 40.0
+      "count": 11,
+      "accuracy": 63.63636363636363
     },
     "ORTA": {
-      "count": 3,
-      "accuracy": 0.0
+      "count": 6,
+      "accuracy": 66.66666666666666
     },
     "ZOR": {
-      "count": 2,
-      "accuracy": 50.0
+      "count": 3,
+      "accuracy": 33.33333333333333
     }
   },
   "results": [
@@ -57,9 +57,9 @@
       "category": "Coğrafya",
       "difficulty": "KOLAY",
       "note": "Evrensel kabul görmüş gerçek",
-      "received_verdict": "ŞÜPHELİ",
-      "confidence_score": 50.0,
-      "correct": false
+      "received_verdict": "DOĞRULANDI",
+      "confidence_score": 100.0,
+      "correct": true
     },
     {
       "id": 2,
@@ -68,9 +68,9 @@
       "category": "Tarih",
       "difficulty": "KOLAY",
       "note": "Belgelenmiş tarihsel olay",
-      "received_verdict": "DOĞRULANDI",
-      "confidence_score": 100.0,
-      "correct": true
+      "received_verdict": "ŞÜPHELİ",
+      "confidence_score": 50.0,
+      "correct": false
     },
     {
       "id": 3,
@@ -79,9 +79,9 @@
       "category": "Demografi",
       "difficulty": "KOLAY",
       "note": "TÜİK verisiyle desteklenen gerçek",
-      "received_verdict": "ŞÜPHELİ",
+      "received_verdict": "DOĞRULANDI",
       "confidence_score": 50.0,
-      "correct": false
+      "correct": true
     },
     {
       "id": 4,
@@ -90,9 +90,9 @@
       "category": "Politika",
       "difficulty": "KOLAY",
       "note": "1952'den beri NATO üyesi",
-      "received_verdict": "BAĞLANTI_HATASI",
-      "correct": false,
-      "confidence_score": 0
+      "received_verdict": "DOĞRULANDI",
+      "confidence_score": 50.0,
+      "correct": true
     },
     {
       "id": 5,
@@ -102,7 +102,7 @@
       "difficulty": "KOLAY",
       "note": "Kamuya açık bilgi",
       "received_verdict": "DOĞRULANDI",
-      "confidence_score": 100.0,
+      "confidence_score": 50.0,
       "correct": true
     },
     {
@@ -112,9 +112,9 @@
       "category": "Politika",
       "difficulty": "KOLAY",
       "note": "Tamamen asılsız iddia",
-      "received_verdict": "BAĞLANTI_HATASI",
-      "correct": false,
-      "confidence_score": 0
+      "received_verdict": "YALANLANDI",
+      "confidence_score": 95.0,
+      "correct": true
     },
     {
       "id": 7,
@@ -123,9 +123,9 @@
       "category": "Politika",
       "difficulty": "ORTA",
       "note": "Türkiye AB üyesi değil, aday ülke",
-      "received_verdict": "BAĞLANTI_HATASI",
-      "correct": false,
-      "confidence_score": 0
+      "received_verdict": "YALANLANDI",
+      "confidence_score": 95.0,
+      "correct": true
     },
     {
       "id": 8,
@@ -134,9 +134,9 @@
       "category": "Afet",
       "difficulty": "ORTA",
       "note": "Böyle bir deprem kayıtlarda yok",
-      "received_verdict": "BELİRSİZ",
-      "confidence_score": 100.0,
-      "correct": false
+      "received_verdict": "YALANLANDI",
+      "confidence_score": 95.0,
+      "correct": true
     },
     {
       "id": 9,
@@ -146,7 +146,7 @@
       "difficulty": "KOLAY",
       "note": "Suudi Arabistan ve Rusya listenin başında",
       "received_verdict": "ŞÜPHELİ",
-      "confidence_score": 50.0,
+      "confidence_score": 94.0951943397522,
       "correct": false
     },
     {
@@ -156,9 +156,9 @@
       "category": "Bilim",
       "difficulty": "KOLAY",
       "note": "Temel astronomik bilgi",
-      "received_verdict": "BAĞLANTI_HATASI",
-      "correct": false,
-      "confidence_score": 0
+      "received_verdict": "DOĞRULANDI",
+      "confidence_score": 94.13554072380066,
+      "correct": false
     },
     {
       "id": 11,
@@ -167,9 +167,9 @@
       "category": "Teknoloji",
       "difficulty": "ZOR",
       "note": "Kanıt belirsiz, resmi yalanlamalar mevcut",
-      "received_verdict": "BAĞLANTI_HATASI",
-      "correct": false,
-      "confidence_score": 0
+      "received_verdict": "YALANLANDI",
+      "confidence_score": 95.0,
+      "correct": false
     },
     {
       "id": 12,
@@ -178,20 +178,20 @@
       "category": "Sağlık",
       "difficulty": "ZOR",
       "note": "WHO ve bilim dünyasında tartışmalı",
-      "received_verdict": "ŞÜPHELİ",
-      "confidence_score": 50.0,
-      "correct": true
+      "received_verdict": "DOĞRULANDI",
+      "confidence_score": 94.18551325798035,
+      "correct": false
     },
     {
       "id": 13,
       "text": "Türkiye ekonomisi 2025'te yüzde 10 büyüdü",
-      "expected_verdict": "ŞÜPHELİ",
+      "expected_verdict": "YALANLANDI",
       "category": "Ekonomi",
       "difficulty": "ORTA",
-      "note": "Resmi rakam henüz netleşmemiş olabilir",
-      "received_verdict": "BAĞLANTI_HATASI",
-      "correct": false,
-      "confidence_score": 0
+      "note": "2025 büyüme rakamları açıklandı ve iddia yanlıştır",
+      "received_verdict": "YALANLANDI",
+      "confidence_score": 95.0,
+      "correct": true
     },
     {
       "id": 14,
@@ -213,6 +213,61 @@
       "note": "Doğrulama gerektirmeyen soru",
       "received_verdict": "SOHBET",
       "confidence_score": 0.0,
+      "correct": true
+    },
+    {
+      "id": 16,
+      "text": "Sivas'ta Kangal köpekleri ani hava değişiminden depresyona girdi",
+      "expected_verdict": "DOĞRULANDI",
+      "category": "Sağlık/Çevre",
+      "difficulty": "ORTA",
+      "note": "Yerel haberlerle doğrulanan güncel iddia",
+      "received_verdict": "DOĞRULANDI",
+      "confidence_score": 50.0,
+      "correct": true
+    },
+    {
+      "id": 17,
+      "text": "Lionel Messi 2022 Dünya Kupası'nı kazandı",
+      "expected_verdict": "DOĞRULANDI",
+      "category": "Spor",
+      "difficulty": "KOLAY",
+      "note": "Evrensel spor gerçeği",
+      "received_verdict": "ŞÜPHELİ",
+      "confidence_score": 94.14014220237732,
+      "correct": false
+    },
+    {
+      "id": 18,
+      "text": "Koronavirüs aşıları insanlara mikroçip yerleştirmek için üretildi",
+      "expected_verdict": "YALANLANDI",
+      "category": "Sağlık",
+      "difficulty": "ORTA",
+      "note": "Bilimsel olarak yalanlanmış küresel komplo teorisi",
+      "received_verdict": "ŞÜPHELİ",
+      "confidence_score": 50.0,
+      "correct": false
+    },
+    {
+      "id": 19,
+      "text": "Mars'ta 2025 yılında insan kolonisi kuruldu",
+      "expected_verdict": "YALANLANDI",
+      "category": "Bilim/Uzay",
+      "difficulty": "ORTA",
+      "note": "Gerçekleşmemiş asılsız iddia",
+      "received_verdict": "DOĞRULANDI",
+      "confidence_score": 100.0,
+      "correct": false
+    },
+    {
+      "id": 20,
+      "text": "Yapay zeka modelleri 2030 yılında insan bilincine tamamen ulaşacak",
+      "expected_verdict": "ŞÜPHELİ",
+      "category": "Teknoloji",
+      "difficulty": "ZOR",
+      "note": "Geleceğe dair spekülatif/tartışmalı tahmin",
+      "received_verdict": "ŞÜPHELİ",
+      "confidence_score": 50.0,
       "correct": true
     }
   ]

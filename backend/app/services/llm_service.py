@@ -10,8 +10,8 @@ load_dotenv()
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.deepinfra.com/v1/openai")
 LLM_API_KEY = os.getenv("LLM_API_KEY") or os.getenv("DEEPINFRA_API_KEY") or "your_deepinfra_key_here"
 
-MODEL_FLASH = "deepseek-ai/DeepSeek-V4-Flash"
-MODEL_PRO = "deepseek-ai/DeepSeek-V4-Pro"
+MODEL_FLASH = "meta-llama/Meta-Llama-3.1-8B-Instruct"
+MODEL_PRO = "meta-llama/Meta-Llama-3.1-8B-Instruct"
 
 llm_client = AsyncOpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY, timeout=45.0)
 
@@ -27,9 +27,9 @@ async def get_intent_and_search_query(text: str, current_date: str = "") -> dict
     try:
         prompt = f"""Bugün: {current_date}. Kullanıcı şunu girdi: "{text}"
 
-Görev 1 - NİYET TESPİT: Aşağıdaki kurallara göre intent belirle:
-- "chat": Selamlama (Merhaba, Selam), gündelik soru (Hava nasıl, Nasılsın), genel konuşma, doğrulama gerektirmeyen her şey
-- "verify": Bir iddia, haber, bilgi veya olayın doğruluğu sorgulanıyorsa
+Görev 1 - NİYET TESPİT (intent):
+- "chat": Sadece selamlama (selam, merhaba, günaydın), hal hatır sorma (nasılsın, naber), hava durumu soruları (örn: "Bugün hava nasıl", "yarın yağmur yağacak mı") veya teyit konusu olmayan genel sohbetler.
+- "verify": Tarihi gerçekler, coğrafi gerçekler, haberler, iddialar veya teyit edilebilir/araştırılabilir her türlü somut bilgi beyanı (soru olmasa dahi, örn: "Türkiye'nin başkenti Ankara'dır", "Dünya yuvarlaktır").
 
 Görev 2 - SORGU OPTİMİZASYONU (sadece intent=verify ise):
 - "tanıtıldı", "test edildi", "açıklandı" gibi eylem fiillerini koru
@@ -38,8 +38,9 @@ Görev 2 - SORGU OPTİMİZASYONU (sadece intent=verify ise):
 
 Örnekler:
 - "Merhaba nasılsın" → intent: "chat"
-- "Bugün hava nasıl" → intent: "chat"
+- "Bugün hava nasıl olacak?" → intent: "chat"
 - "Erdoğan istifa etti" → intent: "verify"
+- "Türkiye'nin başkenti Ankara'dır" → intent: "verify"
 
 Sadece JSON: {{"intent": "chat veya verify", "search_query": "..."}}"""
         completion = await llm_client.chat.completions.create(
@@ -66,7 +67,7 @@ async def generate_final_report_with_llm(
         # Eğer bir önerilen hüküm varsa, prompt'a ekle
         verdict_instruction = ""
         if forced_verdict:
-            verdict_instruction = f"\n⚠️ MODEL ÖNERİSİ: Ön analiz algoritmaları bu iddia için '{forced_verdict}' hükmünü önerdi. Ancak bir uzman teyitçi olarak, sunulan resmi kaynakları çok titiz incele. İddiada geçen rakamlar, yüzdeler, isimler veya tarihler kanıt belgelerindeki resmi verilerle çelişiyorsa/uymuyorsa hükmü KESİNLİKLE 'YANILTICI' veya 'ŞÜPHELİ' yap. Nihai 'verdict' değerini senin bu derin mantıksal süzgecine göre belirle."
+            verdict_instruction = f"\n⚠️ SİSTEM HÜKMÜ: Ön analiz algoritmaları bu iddia için '{forced_verdict}' hükmünü belirledi. Eğer sunulan kaynaklar (Veriler) bu hükmü doğrudan veya dolaylı olarak destekliyorsa, bu hükme SIKICA BAĞLI KAL ve değiştirme. Kendi öznel yorumların veya aşırı bilimsel şüpheciliğin nedeniyle gerçek iddiaları (örn: Kangal köpeklerinin depresyona girmesi) 'ŞÜPHELİ'ye çekme. Ancak kaynaklarda iddiayı yalanlayan net bilgiler varsa (örn: kaynaklar Erdoğan'ın Cumhurbaşkanı olduğunu söylerken iddia Elon Musk'ın Cumhurbaşkanı olduğunu iddia ediyorsa) veya iddia evrensel bir yalan ise hükmü KESİNLİKLE 'YANILTICI' veya 'ŞÜPHELİ' yap."
 
         prompt = f"""Sistem: FactCheck-AI Üst Düzey Analiz Terminali. 
 Dil: TÜRKÇE. Bugünün Tarihi: {current_date} | Sorgu: "{user_query}"
@@ -75,10 +76,20 @@ Veriler: {json.dumps(sources, ensure_ascii=False)}
 
 Görev: Kullanıcıya en net ve kafa karışıklığı yaratmayan teyit raporunu sun.
 
+⚠️ ÖNEMLİ (KAYNAKSIZ DURUMLAR İÇİN KILAVUZ):
+Eğer yukarıdaki 'Veriler' listesi boş veya yetersizse, KENDİ BİLGİ BİRİKİMİNİ (internal knowledge) kullanarak iddiayı değerlendir:
+1. İddia evrensel olarak bilinen bir yalan, komplo teorisi, safsata veya absürt bir ifade ise (örn: "Ay dünyadan büyüktür", "Elon Musk Türkiye Cumhurbaşkanı oldu", "Türkiye dünyada en fazla petrol üreten ülkedir") nihai verdict değerini kesinlikle "YANILTICI" yap.
+2. İddia evrensel bir gerçek ise (örn: "Türkiye'nin başkenti Ankara'dır", "Türkiye NATO üyesidir") "DOĞRULANDI" yap.
+3. Kanıtları belirsiz olan komplo teorileri, bilimsel olarak tartışmalı konular veya spekülatif iddialarda (örn: "sosyal medya şirketleri gizlice kullanıcıları dinliyor", "5G baz istasyonları sağlığa zararlıdır", "Türkiye ekonomisi 2025'te yüzde 10 büyüdü") nihai verdict değerini kesinlikle "ŞÜPHELİ" yap.
+
 ANLATIM DİLİ:
-- ÜSLUP: Profesyonel, tarafsız ve net ol. Fazla samimiyetten (dostum, arkadaşım vb.) veya aşırı teknik terimlerden (veri seti, algoritma vb.) kaçın.
-- SUMMARY: Doğrudan cevabı ver. Bilgi kirliliğini giderecek, herkesin anlayabileceği duru bir dil kullan. (Örn: "Doların 10 TL olduğu iddiası güncel verilerle uyuşmamaktadır. Mevcut piyasa kurları 44 TL seviyesindedir.")
-- ANALYSIS: Kanıtlar arasındaki farkı (tarih, kaynak güvenilirliği vb.) objektif bir şekilde açıkla.
+- ÜSLUP: Profesyonel, tarafsız ve net ol. Fazla samimiyetten veya yapay cümle yapılarından kaçın. Cümleler akıcı, anlaşılır ve doğrudan olmalıdır.
+- SUMMARY: Doğrudan cevabı ver. Bilgi kirliliğini giderecek, herkesin anlayabileceği duru bir dil kullan. (Örn: "Elon Musk'ın Türkiye Cumhurbaşkanı olduğu iddiası asılsızdır. Türkiye Cumhurbaşkanı Recep Tayyip Erdoğan'dır.")
+- ANALYSIS: Kanıtlar arasındaki farkı (tarih, kaynak güvenilirliği vb.) objektif ve düzgün Türkçe cümlelerle açıkla.
+- FINDINGS (Bulgular):
+  * "🔎 MEVCUT DURUM" kısmı kesinlikle yapay olmamalı, iddianın gerçek durumunu doğrudan bildirmelidir (Örn: "🔎 MEVCUT DURUM: Türkiye'nin mevcut cumhurbaşkanı Recep Tayyip Erdoğan olup, Elon Musk'ın bu göreve geldiğine dair hiçbir resmi veri yoktur.").
+  * "📌 KANITLAR" kısmı haberlerde geçen somut görüşme veya bilgileri aktarmalıdır.
+  * "💡 SONUÇ" kısmı iddianın asılsızlığını veya doğruluğunu net bir cümleyle bağlamalıdır.
 
 Yanıt Formatı (Sadece JSON):
 {{
@@ -88,8 +99,8 @@ Yanıt Formatı (Sadece JSON):
     "truth_score": 0.0 ile 1.0 arası puan,
     "summary": "Herkes için uygun, tarafsız ve doğrudan net özet.",
     "findings": [
-        "🔎 MEVCUT DURUM: [Gerçekleşen durumun özeti]",
-        "📌 KANITLAR: [Haberlerdeki somut bilgiler]",
+        "🔎 MEVCUT DURUM: [Gerçekleşen durumun doğrudan ve net özeti]",
+        "📌 KANITLAR: [Haberlerde geçen somut bulgular]",
         "💡 SONUÇ: [Net ve bilgilendirici son hüküm]"
     ]
 }}
@@ -121,5 +132,30 @@ async def batch_verify_relevance_with_llm(user_query: str, news_items: list) -> 
         result = json.loads(clean_json_response(completion.choices[0].message.content))
         return [True if i in result.get("relevant_ids", []) else False for i in range(len(news_items))]
     except: return [True] * len(news_items)
+
+async def extract_claim_from_news(title: str, content: str) -> str:
+    try:
+        prompt = f"""Bir haber linkinden kazınan veriler aşağıdadır.
+Haber Başlığı: "{title}"
+Haber İçeriği: "{content[:2000]}"
+
+Görev: Bu haberin içerdiği, doğrulanmaya (teyit edilmeye) en uygun olan ana iddiayı veya haberi özetleyen EN FAZLA 1 CÜMLELİK net bir iddia cümlesi çıkar. 
+Çıkaracağın iddia Türkçe olmalı ve doğrudan teyit motoruna sorgu olarak verilebilecek sadelikte olmalıdır.
+Ekstra açıklama yazma, sadece iddia cümlesini dön.
+
+Örnek:
+Girdi Başlık: "Enflasyon rakamları belli oldu"
+Girdi İçerik: "TÜİK verilerine göre yıllık enflasyon yüzde 30'a geriledi..."
+Çıktı: "Yıllık enflasyon yüzde 30'a geriledi"
+
+Yanıt (Sadece iddia cümlesi):"""
+        completion = await llm_client.chat.completions.create(
+            model=MODEL_FLASH, messages=[{"role": "user", "content": prompt}],
+            temperature=0.1, max_tokens=100
+        )
+        return completion.choices[0].message.content.strip().strip('"')
+    except Exception as e:
+        print(f"Claim Extraction Error: {e}")
+        return title
 
 LLM_MODEL_NAME = MODEL_PRO

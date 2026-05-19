@@ -47,6 +47,7 @@ export default function VerifyPage() {
   const searchParams=useSearchParams()
   const{user}=useAuth()
   const[analysisText,setAnalysisText]=useState('')
+  const[lastAnalyzedText,setLastAnalyzedText]=useState('')
   const[isAnalyzing,setIsAnalyzing]=useState(false)
   const[analysisResult,setAnalysisResult]=useState<any>(null)
   const[analysisError,setAnalysisError]=useState<string|null>(null)
@@ -131,7 +132,8 @@ export default function VerifyPage() {
     setIsAnalyzing(true); 
     setAnalysisError(null); 
     setAnalysisResult(null); 
-    setSourcesChecked(0)
+    setSourcesChecked(0);
+    setLastAnalyzedText(text);
     try {
       setAnalysisResult(await verifyClaim(text, user?.id))
     } catch (e: any) {
@@ -280,7 +282,7 @@ export default function VerifyPage() {
                       value={analysisText}
                       onChange={e => setAnalysisText(e.target.value)}
                       onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAnalyze() } }}
-                      placeholder="Doğrulanacak iddiayı buraya yazın veya yapıştırın..."
+                      placeholder="Doğrulanacak iddiayı yazın veya haber linkini (URL) yapıştırın..."
                       rows={2}
                       className="w-full bg-transparent outline-none text-base md:text-lg font-semibold placeholder:text-white/[0.08] resize-none custom-scrollbar text-white leading-relaxed"
                     />
@@ -404,7 +406,7 @@ export default function VerifyPage() {
         {analysisResult && !isAnalyzing && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-12">
             <div className="lg:col-span-8">
-              <h1 className="text-xl md:text-2xl font-black text-white leading-[1.1] mb-6 tracking-tight">{analysisText}</h1>
+              <h1 className="text-xl md:text-2xl font-black text-white leading-[1.1] mb-6 tracking-tight">{lastAnalyzedText}</h1>
               
               <div className="bg-white/[0.01] backdrop-blur-3xl rounded-3xl p-5 border border-white/5 shadow-2xl mb-6 relative">
                 <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-5 pb-4 border-b border-white/5">

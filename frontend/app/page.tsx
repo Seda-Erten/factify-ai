@@ -6,7 +6,7 @@ import dynamic from 'next/dynamic'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ShieldCheck, ArrowRight, Search, Activity, Globe, Database, Cpu, X, Clock, MapPin, Loader2, TrendingUp, AlertTriangle, Fingerprint, Zap } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
-import { getGlobalTrending, getSystemTrendingChecks, getGlobalStats, getUserAnalyses, getPopularInteractions, getGlobalTrends } from '../utils/supabase-helpers'
+import { getGlobalTrending, getSystemTrendingChecks, getGlobalStats, getUserAnalyses, getPopularInteractions, getGlobalTrends, getGlobeNewsPoints } from '../utils/supabase-helpers'
 import SourcesShowcase from '../components/SourcesShowcase'
 import NewsCard from '../components/NewsCard'
 
@@ -72,6 +72,7 @@ export default function Home() {
     const [userAnalyses, setUserAnalyses] = useState<any[]>([])
     const [popularInteractions, setPopularInteractions] = useState<any[]>([])
     const [trendAnalyses, setTrendAnalyses] = useState<any[]>([])
+    const [globePoints, setGlobePoints] = useState<any[]>([])
 
     useEffect(() => {
         setMounted(true)
@@ -90,6 +91,12 @@ export default function Home() {
             if (popRes.data) setPopularInteractions(popRes.data)
             const trendRes = await getGlobalTrends(8, user?.id)
             if (trendRes.data) setTrendAnalyses(trendRes.data)
+            try {
+                const pointsRes = await getGlobeNewsPoints()
+                if (pointsRes && pointsRes.length > 0) setGlobePoints(pointsRes)
+            } catch (err) {
+                console.error("Globe points error:", err)
+            }
         }
         fetchData()
 
@@ -114,7 +121,7 @@ export default function Home() {
             }} />
 
             <section className="relative h-screen min-h-[720px] flex flex-col z-10 border-b border-white/5">
-                <div className="absolute inset-0 z-0"><HeroScene /></div>
+                <div className="absolute inset-0 z-0"><HeroScene cities={globePoints.length > 0 ? globePoints : undefined} /></div>
 
                 {/* Tactical Grid Overlay */}
                 <div className="absolute inset-0 z-0 opacity-[0.03] pointer-events-none"
@@ -166,7 +173,7 @@ export default function Home() {
                                                 value={inputValue}
                                                 onChange={e => setInputValue(e.target.value)}
                                                 onKeyDown={e => e.key === 'Enter' && handleSearch()}
-                                                placeholder="Analiz edilecek iddiayı buraya bırakın..."
+                                                placeholder="Analiz edilecek iddiayı girin veya haber linki (URL) yapıştırın..."
                                                 className="w-full bg-transparent text-base md:text-lg text-white placeholder:text-white/[0.1] outline-none font-semibold leading-relaxed"
                                             />
                                         </div>
