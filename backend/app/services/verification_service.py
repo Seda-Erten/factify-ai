@@ -12,6 +12,9 @@ from html.parser import HTMLParser
 import httpx
 import re
 
+# --- HABER SİTESİ KAZIMA (SCRAPING) ARAÇLARI ---
+# İnternetten çekilen haberlerin HTML kodlarını temizleyip sadece başlık ve paragraf 
+# metinlerini (text) almak için kullanılan özel bir ayrıştırıcı (parser) sınıfı.
 class HTMLTextExtractor(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -49,6 +52,9 @@ class HTMLTextExtractor(HTMLParser):
     def get_text(self):
         return "\n".join(self.text_chunks)
 
+# Kullanıcı sisteme metin yerine bir haber linki (URL) yapıştırdığında çalışır.
+# Verilen URL'ye gider, HTML'i indirir ve üstteki HTMLTextExtractor'ı kullanarak
+# sitenin başlığını ve içeriğini temiz metin olarak döndürür.
 async def scrape_url_content(url: str) -> dict:
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
@@ -66,6 +72,10 @@ async def scrape_url_content(url: str) -> dict:
             "content": parser.get_text()[:4000]
         }
 
+# --- KAYNAK GÜVENİLİRLİK (OTORİTE) KATMANI ---
+# Haber kaynaklarını prestij ve güvenilirliklerine göre kademelendirir (Tier sistemi).
+# AA, Reuters gibi resmi ajanslar yüksek (1.2) puan alırken, standart siteler (1.0) 
+# ve yerel/bilinmeyen kaynaklar düşük (0.7) puan alır. Bu puan, haberin kanıt olarak gücünü etkiler.
 def get_source_credibility(source_name: str) -> float:
     """
     Kaynağın otoritesine göre çarpan döner (0.7 - 1.2).
@@ -94,6 +104,13 @@ judge_model.eval() # Tahmin moduna al
 if torch.cuda.is_available():
     judge_model.to("cuda")
 
+# =====================================================================
+# TEYİT MOTORUNUN KALBİ: 7 KATMANLI DOĞRULAMA FONKSİYONU
+# =====================================================================
+# Sistemin ana fonksiyonudur. Kullanıcıdan gelen iddiayı (veya URL'den çekilen iddiayı) alır,
+# niyet analizi yapar, veritabanı ve internetten eşzamanlı kanıt toplar, filtreler,
+# Yerel XLM-RoBERTa Modeli ve NLI Çapraz kontrolü ile iddiayı test eder,
+# Rakam çelişkisi güvenlik duvarından geçirir ve nihai kararı (DOĞRULANDI/YANILTICI/ŞÜPHELİ) verir.
 async def process_verification(request_text: str, supabase_client):
     """
     ULTRA OPTİMİZE EDİLMİŞ 7 KATMANLI DOĞRULAMA MOTORU (V2)
@@ -106,6 +123,11 @@ async def process_verification(request_text: str, supabase_client):
     print(f"\n[INFO] {timestamp} - verification_service - Teyit süreci başlatıldı. İddia: '{request_text[:60]}...'")
     
     # URL TESPİT VE HABER KAZIMA KATMANI (FAZ 3)
+    # --- FAZ 1: URL TESPİT VE HABER KAZIMA KATMANI ---
+    # Kullanıcı sisteme bir metin değil de bir haber sitesi linki (URL) girdiyse,
+    # RegEx ile bunu anlarız. URL geçerliyse 'scrape_url_content' ile siteye gider,
+    # HTML içinden haberi okuruz. Ardından LLM ile o haberdeki "Ana İddiayı" (Claim)
+    # otomatik çıkarırız. Sistemin teyit edeceği metin artık bu iddia olur.
     is_url = False
     original_url = ""
     extracted_claim = ""
@@ -128,6 +150,11 @@ async def process_verification(request_text: str, supabase_client):
             print(f"[ERROR] URL kazıma veya iddia çıkarma başarısız: {e}")
     
     # ANALYSIS LAYERS
+    # --- FAZ 2: NİYET ANALİZİ (INTENT ANALYSIS) ---
+    # LLM kullanarak kullanıcının girdiği metnin türünü anlıyoruz.
+    # Kullanıcı sisteme "Merhaba" mı dedi (chat), yoksa "Uzaylılar var mı?" diye 
+    # bir iddia mı sordu (verify)? Aynı zamanda veritabanı araması için
+    # gereksiz kelimeleri atıp sadeleştirilmiş bir "arama sorgusu" (refined_query) oluşturuyoruz.
     unified_input = await llm_service.get_intent_and_search_query(request_text, current_date)
     intent = unified_input.get("intent", "verify")
     refined_query = unified_input.get("search_query", request_text)
@@ -147,14 +174,17 @@ async def process_verification(request_text: str, supabase_client):
     print(f"[INFO] {timestamp} - verification_service - Adım 2: 768 boyutlu semantik sorgu vektörü üretildi")
     execution_steps.append("Adım 2: 768 boyutlu semantik sorgu vektörü üretildi")
 
+    # 1. Kanal: Supabase veritabanında (pgvector) 768 boyutlu vektörel (semantik) arama yapar.
     async def fetch_db():
         try: return await asyncio.to_thread(supabase_client.rpc("match_news_embeddings", {"query_embedding": query_embedding_list, "match_threshold": 0.4, "match_count": 8}).execute)
         except: return type('obj', (object,), {'data': []})
     
+    # 2. Kanal: Arama motorları üzerinden internetteki "Canlı Haberler" kategorisinde arama yapar.
     async def fetch_live_news():
         try: return await asyncio.to_thread(search_realtime_news, refined_query, 3, "news")
         except: return []
             
+    # 3. Kanal: Haber siteleri dışında kalan genel web sonuçlarında (Canlı Web) arama yapar.
     async def fetch_live_search():
         try: return await asyncio.to_thread(search_realtime_news, refined_query, 3, "search")
         except: return []
@@ -166,8 +196,11 @@ async def process_verification(request_text: str, supabase_client):
     print(f"[INFO] {timestamp} - verification_service - Adım 3: Veritabanı ve arama sağlayıcılarından {len(raw_sources)} kaynak veri çekildi")
     execution_steps.append(f"Adım 3: Veritabanı ve arama sağlayıcılarından {len(raw_sources)} kaynak veri çekildi")
     
-    # --- SERT KONTEKST FİLTRESİ (STRICT CONTEXT FILTER) ---
-    query_keywords = [k.lower() for k in refined_query.split() if len(k) > 3]
+    # --- KONTEKST FİLTRESİ (STRICT CONTEXT FILTER) ---
+    # --- FAZ 4: SERT KONTEKST FİLTRESİ (GEREKSİZ VERİ ELEME) ---
+    # İnternetten ve veritabanından dönen kanıtları LLM halüsinasyonundan korumak için filtreleriz.
+    # Türkçe'de "Çin", "ABD", "Zam" gibi 3 harfli önemli kelimeleri kaçırmamak için limiti 2 harfe indirdik (len > 2).
+    query_keywords = [k.lower() for k in refined_query.split() if len(k) > 2]
     
     filtered_sources = []
     for src in raw_sources:
@@ -181,7 +214,8 @@ async def process_verification(request_text: str, supabase_client):
         unique_matches = sum(1 for k in query_keywords if k in title or k in content)
         match_ratio = unique_matches / len(query_keywords) if query_keywords else 0
         
-        if (match_ratio >= 0.5 and title_matches >= 2) or (match_ratio >= 0.7):
+        # Filtreyi rahatlattık: Kelimelerin en az %40'ı eşleşiyorsa VEYA başlıkta en az 1 kelime geçiyorsa kabul et.
+        if (match_ratio >= 0.4) or (title_matches >= 2):
             src["relevance_score"] = (total_score / (max(1, len(query_keywords)) * 2)) * 100
             filtered_sources.append(src)
     
@@ -198,6 +232,11 @@ async def process_verification(request_text: str, supabase_client):
         n["authority_score"] = get_source_credibility(n["source_name"])
         combined_news.append(n)
 
+    # --- FAZ 5: ZAMAN VE OTORİTE ODAKLI SIRALAMA ---
+    # Filtreyi geçen sağlam kanıtlar için sıralama algoritması:
+    # Haberin yayınlanma tarihi (yeni haber = üstte) BİRİNCİL kriterdir.
+    # Kaynağın güvenilirliği (Tier sistemi) ve vektörel benzerlik İKİNCİL kriterdir.
+    # En iyi 5 kanıt seçilerek (weighted_summary) asıl karar motoruna gönderilir.
     def sort_key(x):
         # TARİH ODAKLI SIRALAMA (Zaman Faktörü %70 Etkili)
         date_str = x.get("published_at", "")
@@ -220,6 +259,10 @@ async def process_verification(request_text: str, supabase_client):
     
     if weighted_summary:
         # 1. Yerel Model Tahmini
+        # --- FAZ 6.1: YEREL MODEL TAHMİNİ (XLM-RoBERTa) ---
+        # Sadece bizim tarafımızdan Türkçe haber teyidi için eğitilen (fine-tuned) 
+        # yerel dil modelimiz (judge_model) iddiayı ve en iyi kanıtı alıp bir sonuç (0 veya 1)
+        # ve o sonuca ne kadar güvendiğini (model_conf) üretir.
         best_evidence = weighted_summary[0].get("content", "")
         inputs = judge_tokenizer(request_text, best_evidence, return_tensors="pt", truncation=True, max_length=256)
         if torch.cuda.is_available():
@@ -235,6 +278,10 @@ async def process_verification(request_text: str, supabase_client):
         execution_steps.append(f"Adım 6: Factify AI Yerel Hakim Modeli sınıf tahmini: {model_prediction} (güven oranı: {model_conf:.4f})")
 
         # 2. NLI Servisi ile Çapraz Kontrol (Fix: AI Critique #3) (Parallelized)
+        # --- FAZ 6.2: NLI (DOĞAL DİL ÇIKARIMI) ÇAPRAZ KONTROL ---
+        # En iyi 3 haberi alıp NLI servisine gönderiyoruz. Bu servis, haber metninin
+        # iddiayı DOĞRULUYOR (entailment) mu yoksa ÇELİŞİYOR (contradiction) mu olduğuna
+        # bakar. Yeni tarihli haberlerin NLI skorlarına daha yüksek ağırlık (time_weight) verilir.
         tasks = [get_nli_score(request_text, n.get("content", "")) for n in weighted_summary[:3]]
         raw_scores = await asyncio.gather(*tasks)
         
@@ -254,6 +301,10 @@ async def process_verification(request_text: str, supabase_client):
         execution_steps.append(f"Adım 7: Semantik çelişki (NLI) çapraz sorgusu tamamlandı. Maksimum eşleşme: {max_entailment:.4f}, Maksimum çelişki: {max_contradiction:.4f}")
 
         # 3. Sayısal Çelişki Kontrolü (Rakam Analizi - Sayısal Halüsinasyon Önleyici Güvenlik Duvarı)
+        # --- SAYISAL GÜVENLİK DUVARI (Rakam Çelişkisi Yakalayıcı) ---
+        # Hem iddiadaki hem de haber kanıtındaki yüzdelik oranları ve rakamları (örn: %10, 3.5) ayıklar.
+        # LLM'lerin rakam uydurmasını (halüsinasyon) engellemek için yazılmış kritik bir güvenlik filtresidir.
+        # İddiadaki rakam haberde yoksa sistemi direkt YANILTICI konumuna çeker.
         def extract_numbers(s: str):
             # Yüzdeleri ve rakamları çıkarır (örn: %10, yüzde 3.6, 3,6)
             s_clean = s.replace(',', '.')
@@ -274,6 +325,11 @@ async def process_verification(request_text: str, supabase_client):
 
         # 4. Gelişmiş Mantıksal Füzyon Karar Mekanizması
         # NLI (Doğrulama ve Çelişki) model ağırlıklarının karşılaştırılması
+        # --- FAZ 7: GELİŞMİŞ MANTIKSAL FÜZYON KARAR MEKANİZMASI ---
+        # NLI skorları, Yerel Model skoru ve Rakam Çelişkisi durumu burada birleşir.
+        # NLI'da çelişki skoru yüksekse YANILTICI, doğrulama yüksekse DOĞRULANDI olur.
+        # Ancak rakam çelişkisi varsa diğer tüm modellerin kararı EZİLİR ve YANILTICI basılır.
+        # NLI kararsız kalırsa, Yerel XLM-RoBERTa modelinin yüksek güvenli kararına güvenilir.
         nli_verdict = "ŞÜPHELİ"
         if max_contradiction > max_entailment and max_contradiction > 0.4:
             nli_verdict = "YANILTICI"
@@ -311,6 +367,10 @@ async def process_verification(request_text: str, supabase_client):
         execution_steps.append(f"Adım 8: Çok katmanlı füzyon motoru nihai kararı hesapladı: {final_verdict} (doğruluk skoru: %{truth_score*100:.2f})")
 
     # Raporlama
+    # --- FAZ 8: AÇIKLANABİLİR YAPAY ZEKA (XAI) RAPORLAMASI ---
+    # Son kullanıcıya "Bu haber yalandır" deyip geçemeyiz. LLM'i kullanarak 
+    # kanıtları, iddiayı ve verdiğimiz "Nihai Kararı" derleyip kullanıcıya şeffaf, 
+    # analiz edilmiş, maddeler halinde Türkçe bir sonuç raporu oluşturuyoruz.
     report = await llm_service.generate_final_report_with_llm(
         weighted_summary, request_text, current_date, forced_verdict=final_verdict
     )
@@ -332,6 +392,9 @@ async def process_verification(request_text: str, supabase_client):
     processing_time = int((time.time() - start_time) * 1000)
     
     # --- UYUMLU VE BİRLEŞİK TERMİNAL TAKİP KUTUSU (JÜRİ SUNUMU İÇİN ÖZEL) ---
+    # --- FAZ 9: JÜRİ SUNUMU VE HATA AYIKLAMA İÇİN TERMİNAL ÇIKTISI ---
+    # Projenin çalışırken arka planda tam olarak hangi aşamalardan geçtiğini
+    # saniye saniye konsola (terminale) yazdıran raporlama bloğu.
     print("\n" + "="*80)
     print(f"[*] FACTCHECK-AI TEYIT MOTORU ADIM ADIM TAKIP")
     print("="*80)

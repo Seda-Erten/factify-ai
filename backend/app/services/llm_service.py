@@ -11,7 +11,7 @@ LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.deepinfra.com/v1/openai")
 LLM_API_KEY = os.getenv("LLM_API_KEY") or os.getenv("DEEPINFRA_API_KEY") or "your_deepinfra_key_here"
 
 MODEL_FLASH = "meta-llama/Meta-Llama-3.1-8B-Instruct"
-MODEL_PRO = "meta-llama/Meta-Llama-3.1-8B-Instruct"
+MODEL_PRO = "deepseek-ai/DeepSeek-V4-Flash"
 
 llm_client = AsyncOpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY, timeout=45.0)
 

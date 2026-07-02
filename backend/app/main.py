@@ -739,4 +739,4 @@ async def get_globe_real_news():
 
 @app.get("/")
 async def root():
-    return {"status": "online", "engine": "DeepSeek-V4 Pro & Flash Hybrid (v4.0.1)"}
+    return {"status": "online", "engine": "Factify-AI Verification Engine (v1.0.0)"}

@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 import numpy as np
 from sentence_transformers import util
 
-# Üst dizine erişim sağla (app modülünü içe aktarabilmek için)
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.db import supabase

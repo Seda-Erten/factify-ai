@@ -7,20 +7,16 @@ load_dotenv(".env.local")
 load_dotenv()
 
 HF_API_KEY = os.getenv("HF_API_KEY", "")
-# Daha stabil bir text-classification NLI modeli
-API_URL = "https://router.huggingface.co/hf-inference/models/symanto/xlm-roberta-base-snli-mnli-anli-xnli"
-
-headers = {"Authorization": f"Bearer {HF_API_KEY}"}
 
 async def get_nli_score(claim: str, context: str) -> dict:
     """
-    Hızlı ve yüksek kararlılık için doğrudan Llama-3.3-70B tabanlı NLI analizini çalıştırır.
+    Hızlı ve yüksek kararlılık için doğrudan LLM tabanlı NLI analizini çalıştırır.
     """
-    return await _fallback_nli_deepseek(claim, context)
+    return await _nli_logic_analyzer_with_llm(claim, context)
 
-async def _fallback_nli_deepseek(claim: str, context: str) -> dict:
+async def _nli_logic_analyzer_with_llm(claim: str, context: str) -> dict:
     """
-    Hugging Face çalışmazsa DeepSeek'i NLI modeli gibi kullanıp skoru JSON olarak alır.
+    Gelişmiş LLM (Llama 3.3 vb.) kullanılarak yapılan NLI (Doğal Dil Çıkarımı) mekanizması.
     """
     # Geriye dönük uyumluluk için LLM_MODEL_NAME aliasını kullanıyoruz
     from app.services.llm_service import llm_client, LLM_MODEL_NAME
