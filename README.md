@@ -105,7 +105,7 @@ flowchart LR
 ## 📁 Proje Yapısı
 
 ```text
-factcheck-bitirme/
+factify-ai/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py                     # FastAPI uygulaması ve tüm API endpoint'leri
