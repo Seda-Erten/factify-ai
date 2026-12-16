@@ -9,4 +9,5 @@ openai
 numpy
 pydantic
 python-dateutil
+requests
 

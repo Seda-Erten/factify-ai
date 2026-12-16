@@ -1,0 +1,116 @@
+<svg width="960" height="320" viewBox="0 0 960 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#10B981" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0B160F"/>
+      <stop offset="100%" stop-color="#060C08"/>
+    </linearGradient>
+    <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.2"/>
+      <stop offset="50%" stop-color="#10B981" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.2"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="960" height="320" rx="14" fill="#050A06"/>
+  <rect width="960" height="320" rx="14" fill="url(#grid)"/>
+  <rect x="0.5" y="0.5" width="959" height="319" rx="13.5" stroke="#10B981" stroke-opacity="0.22"/>
+
+  <!-- Header -->
+  <circle cx="32" cy="30" r="4" fill="#10B981">
+    <animate attributeName="opacity" values="1;0.35;1" dur="2.2s" repeatCount="indefinite"/>
+  </circle>
+  <text x="46" y="34" fill="#10B981" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700" letter-spacing="2.4">FACTIFY AI // HİBRİT DOĞRULAMA MİMARİSİ</text>
+  <text x="928" y="34" text-anchor="end" fill="#9CA3AF" fill-opacity="0.55" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">RAG · NLI · LLAMA 3.3 70B · XAI</text>
+
+  <!-- Animated Connector Lines + Moving Pulses -->
+  <line x1="226" y1="168" x2="262" y2="168" stroke="url(#lineGrad)" stroke-width="2"/>
+  <circle cy="168" r="3.5" fill="#34D399">
+    <animate attributeName="cx" values="226;262" dur="1.4s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;0" dur="1.4s" repeatCount="indefinite"/>
+  </circle>
+
+  <line x1="468" y1="168" x2="504" y2="168" stroke="url(#lineGrad)" stroke-width="2"/>
+  <circle cy="168" r="3.5" fill="#34D399">
+    <animate attributeName="cx" values="468;504" dur="1.4s" begin="0.35s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;0" dur="1.4s" begin="0.35s" repeatCount="indefinite"/>
+  </circle>
+
+  <line x1="710" y1="168" x2="746" y2="168" stroke="url(#lineGrad)" stroke-width="2"/>
+  <circle cy="168" r="3.5" fill="#34D399">
+    <animate attributeName="cx" values="710;746" dur="1.4s" begin="0.7s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;0" dur="1.4s" begin="0.7s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- STAGE 1: INPUT -->
+  <g transform="translate(24, 64)">
+    <rect width="202" height="218" rx="10" fill="url(#cardGrad)" stroke="#10B981" stroke-opacity="0.28"/>
+    <rect x="14" y="14" width="66" height="20" rx="4" fill="#10B981" fill-opacity="0.14"/>
+    <text x="47" y="28" text-anchor="middle" fill="#34D399" font-family="ui-monospace, monospace" font-size="10" font-weight="700">01 GİRDİ</text>
+    <text x="14" y="58" fill="#FFFFFF" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700">İddia / Haber</text>
+
+    <rect x="14" y="76" width="174" height="36" rx="6" fill="#FFFFFF" fill-opacity="0.03" stroke="#FFFFFF" stroke-opacity="0.07"/>
+    <text x="24" y="98" fill="#D1D5DB" font-family="system-ui, sans-serif" font-size="12">🌐 Next.js Web Arayüzü</text>
+
+    <rect x="14" y="120" width="174" height="36" rx="6" fill="#FFFFFF" fill-opacity="0.03" stroke="#FFFFFF" stroke-opacity="0.07"/>
+    <text x="24" y="142" fill="#D1D5DB" font-family="system-ui, sans-serif" font-size="12">🔗 Haber URL Kazıma</text>
+
+    <rect x="14" y="164" width="174" height="36" rx="6" fill="#FFFFFF" fill-opacity="0.03" stroke="#FFFFFF" stroke-opacity="0.07"/>
+    <text x="24" y="186" fill="#D1D5DB" font-family="system-ui, sans-serif" font-size="12">🧩 Chrome Uzantısı (MV3)</text>
+  </g>
+
+  <!-- STAGE 2: HYBRID RAG -->
+  <g transform="translate(264, 64)">
+    <rect width="204" height="218" rx="10" fill="url(#cardGrad)" stroke="#10B981" stroke-opacity="0.28"/>
+    <rect x="14" y="14" width="84" height="20" rx="4" fill="#10B981" fill-opacity="0.14"/>
+    <text x="56" y="28" text-anchor="middle" fill="#34D399" font-family="ui-monospace, monospace" font-size="10" font-weight="700">02 HİBRİT RAG</text>
+    <text x="14" y="58" fill="#FFFFFF" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700">Kanıt Toplama</text>
+
+    <rect x="14" y="76" width="176" height="58" rx="6" fill="#10B981" fill-opacity="0.06" stroke="#10B981" stroke-opacity="0.2"/>
+    <text x="24" y="97" fill="#34D399" font-family="ui-monospace, monospace" font-size="11" font-weight="700">Supabase pgvector</text>
+    <text x="24" y="116" fill="#9CA3AF" font-family="system-ui, sans-serif" font-size="11.5">768-d Türkçe Judge Modeli</text>
+
+    <rect x="14" y="142" width="176" height="58" rx="6" fill="#FFFFFF" fill-opacity="0.03" stroke="#FFFFFF" stroke-opacity="0.07"/>
+    <text x="24" y="163" fill="#E5E7EB" font-family="ui-monospace, monospace" font-size="11" font-weight="700">Serper.dev Canlı Arama</text>
+    <text x="24" y="182" fill="#9CA3AF" font-family="system-ui, sans-serif" font-size="11.5">Google News + Web Kanıtı</text>
+  </g>
+
+  <!-- STAGE 3: AI REASONING -->
+  <g transform="translate(506, 64)">
+    <rect width="204" height="218" rx="10" fill="url(#cardGrad)" stroke="#10B981" stroke-opacity="0.28"/>
+    <rect x="14" y="14" width="84" height="20" rx="4" fill="#10B981" fill-opacity="0.14"/>
+    <text x="56" y="28" text-anchor="middle" fill="#34D399" font-family="ui-monospace, monospace" font-size="10" font-weight="700">03 MUHAKEME</text>
+    <text x="14" y="58" fill="#FFFFFF" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700">Yapay Zeka Analizi</text>
+
+    <rect x="14" y="76" width="176" height="36" rx="6" fill="#FFFFFF" fill-opacity="0.03" stroke="#FFFFFF" stroke-opacity="0.07"/>
+    <text x="24" y="98" fill="#D1D5DB" font-family="system-ui, sans-serif" font-size="12">⚖️ NLI Çelişki / Destek</text>
+
+    <rect x="14" y="120" width="176" height="36" rx="6" fill="#FFFFFF" fill-opacity="0.03" stroke="#FFFFFF" stroke-opacity="0.07"/>
+    <text x="24" y="142" fill="#D1D5DB" font-family="system-ui, sans-serif" font-size="12">🧠 Llama 3.3 70B Sentezi</text>
+
+    <rect x="14" y="164" width="176" height="36" rx="6" fill="#FFFFFF" fill-opacity="0.03" stroke="#FFFFFF" stroke-opacity="0.07"/>
+    <text x="24" y="186" fill="#D1D5DB" font-family="system-ui, sans-serif" font-size="12">🛡️ Kaynak &amp; Rakam Kontrolü</text>
+  </g>
+
+  <!-- STAGE 4: VERDICT & XAI -->
+  <g transform="translate(748, 64)">
+    <rect width="188" height="218" rx="10" fill="url(#cardGrad)" stroke="#10B981" stroke-opacity="0.45"/>
+    <rect x="14" y="14" width="76" height="20" rx="4" fill="#10B981" fill-opacity="0.18"/>
+    <text x="52" y="28" text-anchor="middle" fill="#34D399" font-family="ui-monospace, monospace" font-size="10" font-weight="700">04 KARAR</text>
+    <text x="14" y="58" fill="#FFFFFF" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700">Sonuç &amp; XAI</text>
+
+    <rect x="14" y="76" width="160" height="28" rx="6" fill="#10B981" fill-opacity="0.16" stroke="#10B981" stroke-opacity="0.45"/>
+    <text x="94" y="94" text-anchor="middle" fill="#34D399" font-family="ui-monospace, monospace" font-size="11" font-weight="700">✓ DOĞRULANDI</text>
+
+    <rect x="14" y="110" width="160" height="28" rx="6" fill="#EF4444" fill-opacity="0.14" stroke="#EF4444" stroke-opacity="0.45"/>
+    <text x="94" y="128" text-anchor="middle" fill="#F87171" font-family="ui-monospace, monospace" font-size="11" font-weight="700">✕ YANILTICI</text>
+
+    <rect x="14" y="144" width="160" height="28" rx="6" fill="#F59E0B" fill-opacity="0.14" stroke="#F59E0B" stroke-opacity="0.45"/>
+    <text x="94" y="162" text-anchor="middle" fill="#FBBF24" font-family="ui-monospace, monospace" font-size="11" font-weight="700">! ŞÜPHELİ</text>
+
+    <text x="14" y="196" fill="#9CA3AF" font-family="system-ui, sans-serif" font-size="11.5">Güven Skoru + XAI Özeti</text>
+  </g>
+</svg>

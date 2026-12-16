@@ -1,0 +1,41 @@
+<svg width="960" height="44" viewBox="0 0 960 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="960" height="44" rx="8" fill="#050A06"/>
+  <rect x="0.5" y="0.5" width="959" height="43" rx="7.5" stroke="#10B981" stroke-opacity="0.28"/>
+
+  <!-- Left Status Badge -->
+  <rect x="1" y="1" width="188" height="42" rx="7" fill="#07120A"/>
+  <line x1="189" y1="6" x2="189" y2="38" stroke="#10B981" stroke-opacity="0.2"/>
+
+  <!-- Pulsing Emerald Dot -->
+  <circle cx="24" cy="22" r="5" fill="#10B981" fill-opacity="0.3">
+    <animate attributeName="r" values="4;8;4" dur="2s" repeatCount="indefinite"/>
+    <animate attributeName="fill-opacity" values="0.45;0.05;0.45" dur="2s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="24" cy="22" r="3.5" fill="#10B981"/>
+
+  <text x="38" y="25" fill="#10B981" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700" letter-spacing="2.2">CANLI SİSTEM AKIŞI</text>
+
+  <!-- Scrolling Ticker Clip -->
+  <defs>
+    <clipPath id="tickerClip">
+      <rect x="196" y="4" width="754" height="36"/>
+    </clipPath>
+    <linearGradient id="fadeEdge" x1="196" y1="0" x2="950" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#050A06" stop-opacity="1"/>
+      <stop offset="5%" stop-color="#050A06" stop-opacity="0"/>
+      <stop offset="93%" stop-color="#050A06" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#050A06" stop-opacity="1"/>
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#tickerClip)">
+    <g>
+      <text x="200" y="26" fill="#E5E7EB" fill-opacity="0.78" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12">
+        [RAG] 768-d Türkçe Vektör Arama Aktif  //  [NLI] Llama 3.3 70B Çelişki Analizi  //  [LIVE] Serper.dev Gerçek Zamanlı Haber Doğrulama  //  [RSS] AA · TRT · Hürriyet Anlık Tarama  //  [EXT] Chrome Manifest V3 Hazır  //  [RAG] 768-d Türkçe Vektör Arama Aktif  //  [NLI] Llama 3.3 70B Çelişki Analizi
+      </text>
+      <animateTransform attributeName="transform" type="translate" from="0 0" to="-1180 0" dur="22s" repeatCount="indefinite"/>
+    </g>
+  </g>
+
+  <rect x="196" y="4" width="754" height="36" fill="url(#fadeEdge)"/>
+</svg>
